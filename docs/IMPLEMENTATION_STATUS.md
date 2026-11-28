@@ -464,3 +464,7 @@ The Phase 5 branch delivered Universal Inbox, shared Resend mailboxes, Twilio SM
 ## Configurable product branding
 
 The local `feature/kora-branding` branch extends the existing branding configuration to support the provisional Kora identity. EncifOne remains the default and no database migration is needed. See the [brand specification](BRAND_IDENTITY.md) and [rebranding report](KORA_REBRANDING_REPORT.md) for coverage and private preview instructions.
+
+## Growth track
+
+The Phase 6 Growth brief starts with a CRM-backed acquisition overview. The [Growth checkpoint](PHASE_6_PROGRESS.md) tracks verified scope, missing evidence and remaining milestones. Campaigns, audiences and marketing delivery are still upcoming.

@@ -113,6 +113,8 @@ The [Phase 5.1 communications enhancement](PHASE_5_1_CAPSTONE_REPORT.md) adds an
 16. Platform Super Admin depth + subscription/billing self-serve
 17. Scope Creep Detection, Automated Client Reviews/ROI Engine, remaining AI agents, MCP server
 
+The owner-directed [Growth implementation track](PHASE_6_MARKETING_GROWTH.md) brings portions of Marketing & Lead Gen forward under the Phase 6 brief. The indicative sequence and its existing release criteria remain recorded above.
+
 ## 4. Assumptions & dependencies (to validate before/at Phase 2)
 
 - **E-signature provider**: an established third-party vendor will be integrated rather than building signature-evidence handling from scratch — vendor choice (and its cost) TBD, pending pricing/API review.

@@ -61,5 +61,18 @@ test("an authenticated user can switch workspaces and load core modules without 
     await expect(page.getByRole("heading", { name: new RegExp(name, "i") }).first(), path).toBeVisible();
     if (path === "/calendar") await expect(page.getByText("Times shown in Pacific/Auckland.")).toBeVisible();
   }
+  await page.getByRole("link", { name: "Growth Overview", exact: true }).click();
+  await expect(page).toHaveURL(/\/growth$/);
+  await expect(page.getByRole("heading", { name: /Growth$/, level: 1 })).toBeVisible();
+  await expect(page.getByText("No lead sources recorded")).toBeVisible();
+  for (const [name, theme, width] of [
+    ["Aurora", "aurora", 1440], ["Professional Dark", "professional-dark", 768], ["Professional Light", "professional-light", 390],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.getByRole("button", { name: "Change theme" }).click();
+    await page.getByRole("menuitem", { name: new RegExp(name) }).click();
+    await expect(page.locator("html")).toHaveClass(new RegExp(theme));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
+  }
   expect(errors).toEqual([]);
 });
