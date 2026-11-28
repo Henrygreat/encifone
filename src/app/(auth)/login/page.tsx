@@ -40,6 +40,7 @@ export default function LoginPage() {
     }
     // Credentials sign-in changes cookies outside the App Router. A fresh
     // document request avoids reusing an unauthenticated dashboard response.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Cross the authentication boundary with a fresh request.
     window.location.assign("/dashboard");
   }
 

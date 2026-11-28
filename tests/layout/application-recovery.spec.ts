@@ -80,5 +80,21 @@ test("an authenticated user can switch workspaces and load core modules without 
     await expect(page.locator("html")).toHaveClass(new RegExp(theme));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
   }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("link", { name: "Audiences", exact: true }).click();
+  await page.getByLabel("Audience name").fill("VIP contacts");
+  await page.getByLabel("Rule 1", { exact: true }).selectOption("tag");
+  await page.getByLabel("Value 1", { exact: true }).fill("VIP");
+  await page.getByRole("button", { name: "Save audience" }).click();
+  await expect(page.getByText("VIP contacts · 0 matching contacts")).toBeVisible();
+  for (const [name, theme, width] of [
+    ["Aurora", "aurora", 1440], ["Professional Dark", "professional-dark", 768], ["Professional Light", "professional-light", 390],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.getByRole("button", { name: "Change theme" }).click();
+    await page.getByRole("menuitem", { name: new RegExp(name) }).click();
+    await expect(page.locator("html")).toHaveClass(new RegExp(theme));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
+  }
   expect(errors).toEqual([]);
 });

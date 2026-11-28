@@ -467,4 +467,4 @@ The local `feature/kora-branding` branch extends the existing branding configura
 
 ## Growth track
 
-The Phase 6 Growth brief starts with a CRM-backed acquisition overview. The [Growth checkpoint](PHASE_6_PROGRESS.md) tracks verified scope, missing evidence and remaining milestones. Campaigns, audiences and marketing delivery are still upcoming.
+The Phase 6 Growth brief starts with a CRM-backed acquisition overview and a saved dynamic audience slice. The [Growth checkpoint](PHASE_6_PROGRESS.md) tracks verified scope, missing evidence and remaining milestones. Campaigns, channel consent and marketing delivery are still upcoming.
