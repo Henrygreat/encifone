@@ -7,19 +7,20 @@ import { prisma } from "@/lib/prisma";
 import { requireCapability } from "@/modules/operations/auth";
 
 export const platforms = ["Facebook Pages", "Instagram", "LinkedIn", "X", "TikTok", "YouTube"] as const;
+export const socialDate = z.iso.date().refine((date) => date >= "2000-01-01" && date <= "2099-12-31");
 export const socialDraft = z.object({
   title: z.string().trim().min(1).max(100),
   platform: z.enum(platforms),
   body: z.string().trim().min(1).max(5000),
-  plannedDate: z.iso.date().refine((date) => date >= "2000-01-01" && date <= "2099-12-31"),
+  plannedDate: socialDate,
 });
 
-export async function listSocialDrafts(acting: ActiveMembership, from: string, before: string) {
+export async function listSocialDrafts(acting: ActiveMembership, from: string, before: string, platform?: (typeof platforms)[number]) {
   requireCapability(acting, Capability.CRM_VIEW);
   return prisma.growthSocialDraft.findMany({
-    where: { organisationId: acting.organisationId, plannedDate: { gte: from, lt: before } },
+    where: { organisationId: acting.organisationId, plannedDate: { gte: from, lt: before }, platform },
     orderBy: [{ plannedDate: "asc" }, { id: "asc" }], take: 101,
-    select: { id: true, title: true, platform: true, plannedDate: true, approvedAt: true },
+    select: { id: true, title: true, platform: true, plannedDate: true, approvedAt: true, revision: true },
   });
 }
 
