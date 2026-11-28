@@ -65,6 +65,12 @@ test("an authenticated user can switch workspaces and load core modules without 
   await expect(page).toHaveURL(/\/growth$/);
   await expect(page.getByRole("heading", { name: /Growth$/, level: 1 })).toBeVisible();
   await expect(page.getByText("No lead sources recorded")).toBeVisible();
+  expect((await page.request.post("/api/v1/leads", { data: { firstName: "Growth fixture", source: "Website", status: "QUALIFIED" } })).status()).toBe(201);
+  await page.getByLabel("CRM lead source").fill("Website");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page.getByRole("heading", { name: "Daily lead acquisition" })).toBeVisible();
+  await expect(page.getByText("Daily counts in UTC")).toBeVisible();
+  await expect(page.getByText("Website", { exact: true }).first()).toBeVisible();
   for (const [name, theme, width] of [
     ["Aurora", "aurora", 1440], ["Professional Dark", "professional-dark", 768], ["Professional Light", "professional-light", 390],
   ] as const) {

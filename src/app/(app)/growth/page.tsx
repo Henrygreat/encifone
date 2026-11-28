@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MetricCard } from "@/components/ui/metric-card";
 import { PageHeader } from "@/components/ui/page-header";
+import { Sparkline } from "@/components/ui/sparkline";
 import { branding } from "@/config/branding";
 import { Capability, roleHasCapability } from "@/core/permissions";
 import { requireActiveMembership } from "@/core/tenancy";
@@ -39,7 +40,27 @@ export default async function GrowthOverview({ searchParams }: { searchParams: P
         {metrics.map(([label, value]) => <MetricCard key={label} colSpan={4} accentModule="crm" label={label} value={value} />)}
         <BentoCard colSpan={4}>
           <h2 className="font-medium">Reporting scope</h2>
-          <p className="text-sm text-muted-foreground">Lead measures use the current status of active CRM leads created in the selected period. Client records cannot be filtered by lead source.</p>
+          <p className="text-sm text-muted-foreground">Lead measures use the current status of CRM leads created in the selected period and exclude deleted leads. Client records cannot be filtered by lead source.</p>
+        </BentoCard>
+        <BentoCard colSpan={6} accentModule="crm">
+          <h2 className="font-medium">Daily lead acquisition</h2>
+          {result.total ? <>
+            <div aria-hidden="true"><Sparkline data={result.trend.map((day) => day.count)} className="h-28" accentModule="crm" /></div>
+            <details>
+              <summary className="cursor-pointer text-sm">Daily counts in UTC</summary>
+              <dl className="mt-2 max-h-52 space-y-1 overflow-y-auto text-sm">
+                {result.trend.map(({ date, count }) => <div key={date} className="flex justify-between"><dt>{date}</dt><dd>{count}</dd></div>)}
+              </dl>
+            </details>
+          </> : <BentoEmptyState title="No lead activity" description="No leads match this period and source." />}
+        </BentoCard>
+        <BentoCard colSpan={6} accentModule="sales">
+          <h2 className="font-medium">Current lead stages</h2>
+          {result.statuses.length ? <dl className="space-y-2 text-sm">
+            {result.statuses.map(({ status, count }) => <div key={status} className="flex justify-between gap-3 border-b pb-2 last:border-0">
+              <dt className="capitalize">{status.toLowerCase()}</dt><dd className="tabular-nums">{count}</dd>
+            </div>)}
+          </dl> : <BentoEmptyState title="No lead stages to report" description="The selected cohort contains no leads." />}
         </BentoCard>
         <BentoCard colSpan={12} accentModule="crm">
           <h2 className="font-medium">Acquisition sources</h2>

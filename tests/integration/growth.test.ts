@@ -28,6 +28,9 @@ it("filters CRM acquisition by organisation, source and cohort without exposing 
     await expect(getGrowthOverview(acting, { days: "30", source: "Referral" }, end)).resolves.toMatchObject({
       total: 1, converted: 1, newClients: null, sources: [{ source: "Referral", count: 1 }],
     });
+    const trend = (await getGrowthOverview(acting, { days: "7", source: "Referral" }, end)).trend;
+    expect(trend.reduce((total, day) => total + day.count, 0)).toBe(1);
+    expect(trend.at(-1)).toMatchObject({ date: end.toISOString().slice(0, 10) });
     await expect(getGrowthOverview({ ...acting, role: "CONTRACTOR" }, { days: "30" })).rejects.toThrow(/permission/i);
   } finally {
     for (const owner of [acting, foreign]) {
