@@ -5,7 +5,7 @@ import { registerOwner } from "@/modules/identity/service";
 import { getGrowthOverview } from "@/modules/growth/overview";
 import { createAudience, previewAudience } from "@/modules/growth/audiences";
 import { saveCampaign, getCampaign, changeCampaign, listCampaigns } from "@/modules/growth/campaigns";
-import { createGrowthForm, listGrowthForms, getPublishedForm, publishGrowthForm, recordEnquiry } from "@/modules/growth/forms";
+import { createGrowthForm, listGrowthForms, getFormSubmissions, getPublishedForm, publishGrowthForm, recordEnquiry } from "@/modules/growth/forms";
 import { executeWorkflowExecution } from "@/modules/workflows/engine";
 import { writeAuditLog } from "@/core/audit";
 import { getSocialDraft, listSocialDrafts, reviewSocialDraft, saveSocialDraft } from "@/modules/growth/social";
@@ -86,6 +86,10 @@ it("filters CRM acquisition by organisation, source and cohort without exposing 
     await publishGrowthForm(acting, formId, true);
     await expect(getPublishedForm(publicKey)).resolves.toEqual({ title: "Request a quote", description: "Tell us about your enquiry.", collectCompany: true, collectPhone: false });
     await Promise.all([recordEnquiry(publicKey, submit), recordEnquiry(publicKey, submit)]);
+    await expect(getFormSubmissions(acting, formId, 1)).resolves.toMatchObject({
+      _count: { submissions: 1 }, submissions: [{ utmSource: null }],
+    });
+    await expect(getFormSubmissions(foreign, formId, 1)).rejects.toThrow(/not found/i);
     const captured = await prisma.lead.findMany({ where: { organisationId: acting.organisationId, source: "Website form", email: submit.email } });
     expect(captured).toHaveLength(1);
     expect(captured[0]).toMatchObject({ organisationId: acting.organisationId, companyName: "Example", phone: null });
@@ -121,6 +125,10 @@ it("filters CRM acquisition by organisation, source and cohort without exposing 
     await expect(saveSocialDraft(acting, post, { id: postId, revision: 1 })).rejects.toHaveProperty("issues");
     await reviewSocialDraft(acting, postId, 1, false);
     await expect(getSocialDraft(acting, postId)).resolves.toMatchObject({ approvedAt: null, revision: 2 });
+    await expect(listSocialDrafts(acting, "2026-11-01", "2026-12-01", "TikTok")).resolves.toEqual([]);
+    await saveSocialDraft(acting, { ...post, plannedDate: "2026-12-01" }, { id: postId, revision: 2 });
+    await expect(listSocialDrafts(acting, "2026-11-01", "2026-12-01")).resolves.toEqual([]);
+    await expect(listSocialDrafts(acting, "2026-12-01", "2026-12-02", post.platform)).resolves.toMatchObject([{ id: postId, revision: 3 }]);
 
     const brief = { title: "Editorial calendar", kind: "Content calendar" as const, text: "Plan next month" };
     await saveVoice(acting, "Use concise language");

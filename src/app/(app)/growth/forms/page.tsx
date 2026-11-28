@@ -9,7 +9,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireActiveMembership } from "@/core/tenancy";
 import { Capability, roleHasCapability } from "@/core/permissions";
 import { env } from "@/lib/env";
-import { createGrowthForm, formDefinition, listGrowthForms, publishGrowthForm } from "@/modules/growth/forms";
+import { createGrowthForm, formDefinition, getFormSubmissions, listGrowthForms, publishGrowthForm } from "@/modules/growth/forms";
+import { NotFoundError } from "@/lib/api-errors";
 
 const route = "/growth/forms";
 
@@ -31,11 +32,41 @@ async function publish(data: FormData) {
   redirect(route);
 }
 
-export default async function Forms({ searchParams }: { searchParams: Promise<{ page?: string; result?: string }> }) {
+export default async function Forms({ searchParams }: { searchParams: Promise<{ page?: string; result?: string; submissions?: string }> }) {
   const acting = await requireActiveMembership();
   if (!roleHasCapability(acting.role, Capability.CRM_VIEW)) notFound();
   const query = await searchParams;
   const page = z.coerce.number().int().min(1).max(1000).catch(1).parse(query.page);
+  const id = z.cuid().safeParse(query.submissions).data;
+  if (query.submissions && !id) notFound();
+  if (id) {
+    const form = await getFormSubmissions(acting, id, page).catch((error) => {
+      if (error instanceof NotFoundError) notFound();
+      throw error;
+    });
+    return <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
+      <PageHeader title={form.title} description={`${form._count.submissions} recorded enquiries`}
+        actions={<Button asChild variant="outline"><Link href={route}>Back to forms</Link></Button>} />
+      <Card>
+        <CardHeader><CardTitle>Form submissions</CardTitle></CardHeader>
+        <CardContent>
+          {form.submissions.length ? <div className="overflow-x-auto"><table className="w-full text-left text-sm">
+            <thead><tr className="border-b"><th scope="col" className="p-2">Received (UTC)</th><th scope="col" className="p-2">Source</th>
+              <th scope="col" className="p-2">Medium</th><th scope="col" className="p-2">Campaign</th></tr></thead>
+            <tbody>{form.submissions.slice(0, 20).map((row) => <tr key={row.id} className="border-b">
+              <td className="whitespace-nowrap p-2">{row.createdAt.toISOString().slice(0, 16).replace("T", " ")}</td>
+              <td className="p-2">{row.utmSource ?? "Unrecorded"}</td><td className="p-2">{row.utmMedium ?? "Unrecorded"}</td>
+              <td className="p-2">{row.utmCampaign ?? "Unrecorded"}</td>
+            </tr>)}</tbody>
+          </table></div> : <p role="status" className="text-sm text-muted-foreground">No enquiries on this page.</p>}
+        </CardContent>
+      </Card>
+      <nav aria-label="Submission pages" className="flex gap-3 text-sm">
+        {page > 1 && <Link className="underline" href={`?submissions=${id}&page=${page - 1}`}>Previous</Link>}
+        {form.submissions.length > 20 && page < 1000 && <Link className="underline" href={`?submissions=${id}&page=${page + 1}`}>Next</Link>}
+      </nav>
+    </div>;
+  }
   const forms = await listGrowthForms(acting, page);
   const canPublish = roleHasCapability(acting.role, Capability.ORG_UPDATE_SETTINGS);
   return <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
@@ -63,6 +94,7 @@ export default async function Forms({ searchParams }: { searchParams: Promise<{ 
           <CardHeader><CardTitle className="break-words">{form.title}</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <p className="text-sm text-muted-foreground">{form.published ? "Published" : "Draft"} · {form._count.submissions} submissions</p>
+            <Link href={`?submissions=${form.id}`} className="block text-sm underline">View submissions</Link>
             {form.published && <>
               <a href={url} className="text-sm underline">Open public form</a>
               <Label className="grid gap-1">Embed code

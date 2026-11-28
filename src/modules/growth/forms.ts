@@ -59,6 +59,21 @@ export async function listGrowthForms(acting: ActiveMembership, page: number) {
   });
 }
 
+export async function getFormSubmissions(acting: ActiveMembership, id: string, page: number) {
+  requireCapability(acting, Capability.CRM_VIEW);
+  const form = await prisma.growthForm.findFirst({
+    where: { id, organisationId: acting.organisationId },
+    select: { title: true, _count: { select: { submissions: true } }, submissions: {
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: (page - 1) * 20,
+      take: 21,
+      select: { id: true, createdAt: true, utmSource: true, utmMedium: true, utmCampaign: true },
+    } },
+  });
+  if (!form) throw new NotFoundError("Enquiry form not found.");
+  return form;
+}
+
 export async function getPublishedForm(publicKey: string) {
   return prisma.growthForm.findUnique({
     where: { publicKey, published: true },
