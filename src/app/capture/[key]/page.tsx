@@ -8,7 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NotFoundError } from "@/lib/api-errors";
 import { checkRateLimit, RateLimitError } from "@/lib/rate-limit";
-import { enquiry, getPublishedForm, recordEnquiry } from "@/modules/growth/forms";
+import { enquiry, getPublishedForm, recordEnquiry, utmField } from "@/modules/growth/forms";
+
+const tracking = ["utm_source", "utm_medium", "utm_campaign"] as const;
 
 async function submit(key: string, form: FormData) {
   "use server";
@@ -21,14 +23,22 @@ async function submit(key: string, form: FormData) {
     redirect(`${href}?result=${error instanceof RateLimitError ? "limited" : "unavailable"}`);
   }
   if (form.get("websiteUrl")) redirect(`${href}?result=received`);
+  const [utmSource, utmMedium, utmCampaign] = tracking.map((name) => utmField.parse(form.get(name)));
   const data = enquiry.safeParse({
     requestKey: form.get("requestKey"), firstName: form.get("firstName"), lastName: form.get("lastName"),
     email: form.get("email"), company: form.get("company") ?? "", phone: form.get("phone") ?? "", message: form.get("message"),
     referralCode: z.uuid().safeParse(form.get("referralCode")).data,
+    utmSource, utmMedium, utmCampaign,
   });
   if (!data.success) {
     const code = z.uuid().safeParse(form.get("referralCode")).data;
-    redirect(`${href}?result=invalid${code ? `&ref=${code}` : ""}`);
+    const retry = new URLSearchParams({ result: "invalid" });
+    if (code) retry.set("ref", code);
+    for (const name of tracking) {
+      const value = utmField.parse(form.get(name));
+      if (value) retry.set(name, value);
+    }
+    redirect(`${href}?${retry}`);
   }
   try {
     await recordEnquiry(key, data.data);
@@ -40,13 +50,14 @@ async function submit(key: string, form: FormData) {
 }
 
 export default async function Capture({ params, searchParams }: {
-  params: Promise<{ key: string }>; searchParams: Promise<{ result?: string; ref?: string }>;
+  params: Promise<{ key: string }>; searchParams: Promise<{ result?: string; ref?: string } & Partial<Record<(typeof tracking)[number], string>>>;
 }) {
   const key = z.uuid().safeParse((await params).key).data;
   if (!key) notFound();
   const form = await getPublishedForm(key);
   if (!form) notFound();
-  const { result, ref } = await searchParams;
+  const query = await searchParams;
+  const { result, ref } = query;
   const referral = z.uuid().safeParse(ref).data;
   const messages = { limited: "Too many attempts. Try again in a few minutes.", unavailable: "This form is temporarily unavailable.", invalid: "Check the required fields and try again." } as const;
   const error = result === "limited" || result === "unavailable" || result === "invalid" ? messages[result] : null;
@@ -58,6 +69,10 @@ export default async function Capture({ params, searchParams }: {
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <input type="hidden" name="requestKey" value={randomUUID()} />
           {referral && <input type="hidden" name="referralCode" value={referral} />}
+          {tracking.flatMap((name) => {
+            const value = utmField.parse(query[name]);
+            return value ? [<input key={name} type="hidden" name={name} value={value} />] : [];
+          })}
           <div hidden><Label>Leave this field blank<Input name="websiteUrl" autoComplete="off" tabIndex={-1} /></Label></div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Label className="grid gap-1">First name<Input name="firstName" autoComplete="given-name" required maxLength={120} /></Label>

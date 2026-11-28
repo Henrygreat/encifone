@@ -75,6 +75,16 @@ Implementation commit `067d6d9`.
 
 ## 6.9 Referral link slice
 
+Implementation commit `8dab663`.
+
 - `/growth/referrals` creates and revokes opaque referral URLs for a tenant client and published enquiry form. The existing capture flow records the first qualifying submission per email and form across links. It skips self-referrals matched against the client’s primary contact or portal account addresses. Revoked and foreign codes have no referral effect. Ordinary enquiries can still be captured.
 - `20261128235000_growth_referrals` adds `GrowthReferralLink` and `GrowthReferralAttribution`. `20261128235100_growth_referral_cleanup_order` defers the attribution FK check so organisation-owned relations can cascade in a single transaction. Neither migration removes data.
 - This is enquiry attribution. The system does not verify control of the submitted email, qualify customer conversions, award points, approve rewards, create credits or pay funds. Programme rules, financial controls, loyalty history and browser verification remain open.
+
+## 6.10 Analytics comparison slice
+
+- `/growth/analytics` compares adjacent 7-, 30- or 90-day periods for CRM leads, clients, enquiries and referral attribution. It reports recorded receipt totals net of recorded refunds in each currency, visible only with `FINANCE_VIEW`. These totals have no marketing attribution.
+- `20261128235900_growth_form_utm` adds optional UTM source, medium and campaign to new form submissions. The dashboard shows up to 20 submitted source values per period without inferring missing traffic. The authenticated, rate-limited `GET /api/v1/growth/analytics/export` exports aggregate period comparisons with no contact data.
+- Remaining work includes first/last touch across a complete acquisition journey, attribution to payments or campaigns, spend, CAC, CPL, ROI, customer lifetime value, retention and churn, campaign and automation delivery metrics and browser validation.
+
+See the [completion report](PHASE_6_COMPLETION_REPORT.md) for the overall status and release checks.

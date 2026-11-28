@@ -104,7 +104,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Reviews & Reputation", href: "/growth/reputation", icon: ShieldCheck },
       { label: "Referral links", href: "/growth/referrals", icon: Users },
       { label: "Loyalty", icon: Users },
-      { label: "Growth Analytics", icon: BarChart3 },
+      { label: "Growth Analytics", href: "/growth/analytics", icon: BarChart3 },
     ],
   },
   {

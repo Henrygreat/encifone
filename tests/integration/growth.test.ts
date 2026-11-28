@@ -13,6 +13,7 @@ import { generateContent, getContentDraft, reviewContent, saveContent, saveVoice
 import * as aiGateway from "@/lib/ai-gateway";
 import { getFeedbackReport, recordFeedback } from "@/modules/growth/feedback";
 import { createReferralLink, loadReferrals, revokeReferral } from "@/modules/growth/referrals";
+import { getAnalytics } from "@/modules/growth/analytics";
 import { membershipIdFor } from "../helpers/membership";
 
 it("filters CRM acquisition by organisation, source and cohort without exposing restricted data", async () => {
@@ -159,8 +160,16 @@ it("filters CRM acquisition by organisation, source and cohort without exposing 
     await expect(loadReferrals(acting, 1)).resolves.toMatchObject({ links: [{ id: link.id, _count: { attributions: 1 } }] });
     await expect(loadReferrals(foreign, 1)).resolves.toMatchObject({ links: [] });
     await revokeReferral(acting, link.id);
-    await recordEnquiry(publicKey, { ...submit, email: "after-revocation@example.test", requestKey: randomUUID(), referralCode: link.code });
+    await recordEnquiry(publicKey, { ...submit, email: "after-revocation@example.test", requestKey: randomUUID(), referralCode: link.code, utmSource: "Newsletter" });
     await expect(loadReferrals(acting, 1)).resolves.toMatchObject({ links: [{ active: false, _count: { attributions: 1 } }] });
+    await prisma.payment.create({ data: { organisationId: acting.organisationId, providerPaymentId: randomUUID(), status: "SUCCEEDED",
+      amountMinor: 12_000, refundedMinor: 2000, currency: "GBP", receivedAt: new Date() } });
+    const analytics = await getAnalytics(acting, "30");
+    expect(analytics.sources).toEqual([{ source: "Newsletter", count: 1 }]);
+    expect(analytics.finance).toEqual([{ currency: "GBP", current: 10_000, previous: 0 }]);
+    expect(analytics.rows.find((row) => row.metric === "Attributed referral enquiries")).toMatchObject({ current: 1, previous: 0 });
+    await expect(getAnalytics({ ...acting, role: "SALES_REPRESENTATIVE" }, "30")).resolves.toMatchObject({ finance: [] });
+    await expect(getAnalytics(foreign, "30")).resolves.toMatchObject({ sources: [], finance: [] });
   } finally {
     for (const owner of [acting, foreign]) {
       await prisma.auditLog.deleteMany({ where: { organisationId: owner.organisationId } });

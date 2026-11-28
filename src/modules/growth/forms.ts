@@ -15,6 +15,8 @@ export const formDefinition = z.object({
   collectPhone: z.boolean(),
 });
 
+export const utmField = z.string().trim().min(1).max(80).regex(/^[\p{L}\p{N} ._~-]+$/u).optional().catch(undefined);
+
 export const enquiry = z.object({
   requestKey: z.uuid(),
   firstName: z.string().trim().min(1).max(120),
@@ -24,6 +26,9 @@ export const enquiry = z.object({
   phone: z.string().trim().max(40),
   message: z.string().trim().min(1).max(3000),
   referralCode: z.uuid().optional(),
+  utmSource: utmField,
+  utmMedium: utmField,
+  utmCampaign: utmField,
 });
 
 export async function createGrowthForm(acting: ActiveMembership, input: z.infer<typeof formDefinition>) {
@@ -70,7 +75,8 @@ export async function recordEnquiry(publicKey: string, input: z.infer<typeof enq
     `;
     if (!form) throw new NotFoundError("Form not found.");
     const result = await tx.growthFormSubmission.createMany({
-      data: { formId: form.id, requestKey: data.requestKey }, skipDuplicates: true,
+      data: { formId: form.id, requestKey: data.requestKey,
+        utmSource: data.utmSource, utmMedium: data.utmMedium, utmCampaign: data.utmCampaign }, skipDuplicates: true,
     });
     if (!result.count) return;
     const createdAt = new Date();

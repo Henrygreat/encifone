@@ -658,6 +658,9 @@ model GrowthFormSubmission {
   id          String   @id @default(cuid())
   formId      String
   requestKey  String
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
   leadId      String?  @unique
   createdAt   DateTime @default(now())
   form        GrowthForm @relation(fields: [formId], references: [id], onDelete: Cascade)
