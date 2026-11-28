@@ -51,6 +51,14 @@ Implementation commit `234b235`.
 
 ## 6.6 Manual social planning slice
 
+Implementation commit `550fe4e`.
+
 - `/growth/social` stores social drafts, displays a month-filtered plan, supports editing and approval/reopening, and downloads approved text for manual publishing. It offers platform labels only. Dates are planning dates and trigger no delivery.
 - `20261128225000_growth_social_drafts` adds tenant-scoped `GrowthSocialDraft` records. Existing CRM read/manage capabilities govern reads and writes, organisation settings permission governs approval, and updates are revision-checked and audited.
 - Account connections, attachments, scheduler, network-specific previews, publication history, retries, engagement and provider APIs remain open. Browser validation remains pending.
+
+## 6.7 Content Studio slice
+
+- `/growth/studio` saves manual and AI-assisted drafts across eight content types. Editors can revise draft text. Organisation settings managers maintain a tenant brand voice and approve or reopen drafts. Approval has no publishing side effect.
+- The existing opt-in AI gateway receives only the submitted brief and the tenant’s brand voice. It reports unavailable provider states, uses fail-closed tenant and user generation limits, and records successful token usage. Cost estimates and historical draft versions remain open.
+- `20261128231000_growth_content_studio` adds `GrowthContentDraft` and `GrowthBrandVoice`. No new credentials or dependencies. Migration, generation, typecheck, targeted lint and 134 Vitest tests passed. AI tests use a mocked gateway and verify tenant context, approval and missing-provider behavior. Browser validation remains pending.

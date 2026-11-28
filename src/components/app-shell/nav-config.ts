@@ -100,7 +100,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Landing Pages", icon: LayoutTemplate },
       { label: "Automations", icon: Workflow },
       { label: "Social Media", href: "/growth/social", icon: Megaphone },
-      { label: "Content Studio", icon: FileText },
+      { label: "Content Studio", href: "/growth/studio", icon: FileText },
       { label: "Reviews & Reputation", icon: ShieldCheck },
       { label: "Referrals & Loyalty", icon: Users },
       { label: "Growth Analytics", icon: BarChart3 },

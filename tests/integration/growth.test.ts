@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { registerOwner } from "@/modules/identity/service";
 import { getGrowthOverview } from "@/modules/growth/overview";
@@ -9,6 +9,8 @@ import { createGrowthForm, listGrowthForms, getPublishedForm, publishGrowthForm,
 import { executeWorkflowExecution } from "@/modules/workflows/engine";
 import { writeAuditLog } from "@/core/audit";
 import { getSocialDraft, listSocialDrafts, reviewSocialDraft, saveSocialDraft } from "@/modules/growth/social";
+import { generateContent, getContentDraft, reviewContent, saveContent, saveVoice } from "@/modules/growth/studio";
+import * as aiGateway from "@/lib/ai-gateway";
 import { membershipIdFor } from "../helpers/membership";
 
 it("filters CRM acquisition by organisation, source and cohort without exposing restricted data", async () => {
@@ -116,6 +118,26 @@ it("filters CRM acquisition by organisation, source and cohort without exposing 
     await expect(saveSocialDraft(acting, post, { id: postId, revision: 1 })).rejects.toHaveProperty("issues");
     await reviewSocialDraft(acting, postId, 1, false);
     await expect(getSocialDraft(acting, postId)).resolves.toMatchObject({ approvedAt: null, revision: 2 });
+
+    const brief = { title: "Editorial calendar", kind: "Content calendar" as const, text: "Plan next month" };
+    await saveVoice(acting, "Use concise language");
+    await saveVoice(foreign, "Foreign guidelines");
+    await expect(generateContent(acting, brief)).resolves.toBeNull();
+    const AI = vi.spyOn(aiGateway, "completeForOrganisation").mockResolvedValue({
+      text: "Editorial draft", provider: "ANTHROPIC", model: "fixture", inputTokens: 32, outputTokens: 12,
+    });
+    try {
+      const contentId = await generateContent(acting, brief);
+      expect(contentId).toBeTruthy();
+      expect(AI).toHaveBeenCalledWith(acting.organisationId, "growth.content", expect.objectContaining({ prompt: expect.stringContaining("Use concise language") }));
+      expect(AI.mock.calls[0][2].prompt).not.toContain("Foreign guidelines");
+      await expect(getContentDraft(foreign, contentId!)).rejects.toThrow(/not found/);
+      await expect(getContentDraft(acting, contentId!)).resolves.toMatchObject({ generated: true, content: "Editorial draft", approvedAt: null });
+      await reviewContent(acting, contentId!, 0, true);
+      await expect(saveContent(acting, brief, { id: contentId!, revision: 1 })).rejects.toHaveProperty("issues");
+    } finally {
+      AI.mockRestore();
+    }
   } finally {
     for (const owner of [acting, foreign]) {
       await prisma.auditLog.deleteMany({ where: { organisationId: owner.organisationId } });

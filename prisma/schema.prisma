@@ -78,6 +78,8 @@ model Organisation {
   growthCampaigns GrowthCampaign[]
   growthForms GrowthForm[]
   growthSocialDrafts GrowthSocialDraft[]
+  growthContentDrafts GrowthContentDraft[]
+  growthBrandVoice GrowthBrandVoice?
   inboxConversations InboxConversation[]
   chatWidgets ChatWidget[]
   inboxMailboxes InboxMailbox[]
@@ -576,6 +578,27 @@ model GrowthCampaign {
 
   @@index([organisationId, createdAt, id])
   @@index([organisationId, audienceId])
+}
+
+model GrowthBrandVoice {
+  organisationId String @id
+  guidelines     String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+}
+
+model GrowthContentDraft {
+  id             String @id @default(cuid())
+  organisationId String
+  title          String
+  kind           String
+  content        String
+  generated      Boolean @default(false)
+  approvedAt     DateTime?
+  revision       Int @default(0)
+  createdAt      DateTime @default(now())
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  @@index([organisationId, createdAt, id])
 }
 
 model GrowthSocialDraft {
