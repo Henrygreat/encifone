@@ -11,6 +11,7 @@ import { writeAuditLog } from "@/core/audit";
 import { getSocialDraft, listSocialDrafts, reviewSocialDraft, saveSocialDraft } from "@/modules/growth/social";
 import { generateContent, getContentDraft, reviewContent, saveContent, saveVoice } from "@/modules/growth/studio";
 import * as aiGateway from "@/lib/ai-gateway";
+import { getFeedbackReport, recordFeedback } from "@/modules/growth/feedback";
 import { membershipIdFor } from "../helpers/membership";
 
 it("filters CRM acquisition by organisation, source and cohort without exposing restricted data", async () => {
@@ -138,6 +139,14 @@ it("filters CRM acquisition by organisation, source and cohort without exposing 
     } finally {
       AI.mockRestore();
     }
+    const client = await prisma.client.create({ data: { organisationId: acting.organisationId, name: "Feedback client" } });
+    const portal = { organisationId: acting.organisationId, clientId: client.id, portalUserId: randomUUID() };
+    const feedback = { requestKey: randomUUID(), recommendation: 10, satisfaction: 5, comment: "Helpful" };
+    await expect(recordFeedback({ ...portal, organisationId: foreign.organisationId }, feedback)).rejects.toThrow(/not found/);
+    await Promise.all([recordFeedback(portal, feedback), recordFeedback(portal, feedback)]);
+    await recordFeedback(portal, { requestKey: randomUUID(), recommendation: 3, satisfaction: 2, comment: "Needs more detail" });
+    await expect(getFeedbackReport(acting, 30, 1)).resolves.toMatchObject({ responses: 2, nps: 0, csat: 50 });
+    await expect(getFeedbackReport(foreign, 30, 1)).resolves.toMatchObject({ rows: [], responses: 0, nps: null, csat: null });
   } finally {
     for (const owner of [acting, foreign]) {
       await prisma.auditLog.deleteMany({ where: { organisationId: owner.organisationId } });

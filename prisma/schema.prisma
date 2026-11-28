@@ -80,6 +80,7 @@ model Organisation {
   growthSocialDrafts GrowthSocialDraft[]
   growthContentDrafts GrowthContentDraft[]
   growthBrandVoice GrowthBrandVoice?
+  growthFeedback GrowthFeedback[]
   inboxConversations InboxConversation[]
   chatWidgets ChatWidget[]
   inboxMailboxes InboxMailbox[]
@@ -580,6 +581,24 @@ model GrowthCampaign {
   @@index([organisationId, audienceId])
 }
 
+model GrowthFeedback {
+  id             String @id @default(cuid())
+  organisationId String
+  clientId       String
+  portalUserId   String
+  requestKey     String
+  recommendation Int
+  satisfaction   Int
+  comment        String
+  createdAt      DateTime @default(now())
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  client         Client @relation(fields: [organisationId, clientId], references: [organisationId, id], onDelete: NoAction)
+
+  @@unique([organisationId, portalUserId, requestKey])
+  @@index([organisationId, createdAt, id])
+  @@index([organisationId, clientId])
+}
+
 model GrowthBrandVoice {
   organisationId String @id
   guidelines     String
@@ -1013,6 +1032,7 @@ enum ClientLifecycleStage {
 }
 
 model Client {
+  growthFeedback GrowthFeedback[]
   id                       String               @id @default(cuid())
   organisationId           String
   companyId                String?
@@ -1042,6 +1062,7 @@ model Client {
   helpdeskTickets        HelpdeskTicket[]
   assets                 Asset[]
 
+  @@unique([organisationId, id])
   @@index([organisationId, lifecycleStage])
   @@index([organisationId, deletedAt])
 }

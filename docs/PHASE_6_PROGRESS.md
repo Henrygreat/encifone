@@ -59,6 +59,14 @@ Implementation commit `550fe4e`.
 
 ## 6.7 Content Studio slice
 
+Implementation commit `20bf76c`.
+
 - `/growth/studio` saves manual and AI-assisted drafts across eight content types. Editors can revise draft text. Organisation settings managers maintain a tenant brand voice and approve or reopen drafts. Approval has no publishing side effect.
 - The existing opt-in AI gateway receives only the submitted brief and the tenant’s brand voice. It reports unavailable provider states, uses fail-closed tenant and user generation limits, and records successful token usage. Cost estimates and historical draft versions remain open.
 - `20261128231000_growth_content_studio` adds `GrowthContentDraft` and `GrowthBrandVoice`. No new credentials or dependencies. Migration, generation, typecheck, targeted lint and 134 Vitest tests passed. AI tests use a mocked gateway and verify tenant context, approval and missing-provider behavior. Browser validation remains pending.
+
+## 6.8 Portal feedback slice
+
+- `/portal/feedback` accepts feedback from an authenticated client portal session regardless of sentiment. Staff can share that URL from `/growth/reputation`, which shows a tenant-scoped, date-filtered inbox with response count, NPS and satisfaction rate. No responses yields unavailable scores. NPS is promoters (9–10) minus detractors (0–6) as a percentage of responses. Satisfaction is the proportion of ratings of 4 or 5.
+- `20261128233000_growth_feedback` adds `GrowthFeedback` with tenant/client integrity and request deduplication. The submission action verifies a portal session, derives client ownership from it, applies Redis rate limits and writes an audit log. Staff reporting requires `CRM_VIEW`.
+- Remaining work includes invitations, surveys with configurable questions, escalation, AI response drafts, review platform connections, and browser verification.
