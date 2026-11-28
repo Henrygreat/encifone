@@ -70,6 +70,8 @@ Decomposed into subphases (reconciled 2026-11-26 — see `docs/DECISION_LOG.md`)
 Competitive research for this phase: `docs/COMPETITIVE_ANALYSIS.md` (CRM/sales-category-specific; supplements, doesn't replace, the broader `docs/COMPETITOR_ANALYSIS.md` from Phase 0).
 
 ### Phase 3 — Client Portal + Onboarding
+
+Functional acceptance is tracked per module in the [acceptance matrix](MODULE_ACCEPTANCE_MATRIX.md). The [Phase 3 remediation](PHASE_3_REMEDIATION_REPORT.md) addresses staff management gaps discovered after the original implementation. Remaining operations and integration gates stay open.
 Scope: narrowed from the original (Client record creation and basic AI Memory moved into Phase 2.3/2.7 above) to what's left: white-label portal shell with invitation flow, one onboarding checklist template, and deepening AI Client Memory beyond the Phase 2.8 foundation.
 **Acceptance criteria:** steps 10–11 work end-to-end; a client user can log into their portal and see only their own org/client-scoped data (verified by isolation test); internal-only fields (cost/notes) are absent from the portal API response, not just hidden in UI.
 

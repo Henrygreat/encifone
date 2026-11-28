@@ -6,7 +6,7 @@ _Last updated: 2026-11-27_
 
 ## Phase 3 expanded implementation status (owner-requested scope)
 
-- An owner-expanded Phase 3 implementation pass is now complete on branch `feature/phase-3-complete-implementation`.
+- The owner-expanded Phase 3 implementation pass delivered models, APIs and portal features. The subsequent [functional audit](FUNCTIONAL_MODULE_AUDIT.md) identified incomplete staff management surfaces. Use the [acceptance matrix](MODULE_ACCEPTANCE_MATRIX.md) for current validation and the [remediation report](PHASE_3_REMEDIATION_REPORT.md) for outstanding work.
 - Delivered modules include: projects, tasks/my-work, workforce/resource planning foundations, service requests, helpdesk, workflows + queue execution, knowledge base, assets, operational analytics, and corresponding portal operational surfaces.
 - Validation snapshot for this pass: `pnpm typecheck` pass, `pnpm test` pass (111/111), `pnpm build` pass, `pnpm lint` with only two pre-existing warnings outside the new Phase 3 code paths.
 - Detailed artefacts: `docs/PHASE_3_EXECUTION_CHECKLIST.md`, `docs/PHASE_3_CAPSTONE_REPORT.md`, `docs/PHASE_3_TEST_REPORT.md`, `docs/PHASE_3_SECURITY_REVIEW.md`, `docs/PHASE_3_DEPLOYMENT_CHECKLIST.md`.
