@@ -467,4 +467,4 @@ The local `feature/kora-branding` branch extends the existing branding configura
 
 ## Growth track
 
-The Phase 6 Growth brief starts with a CRM-backed acquisition overview and a saved dynamic audience slice. The [Growth checkpoint](PHASE_6_PROGRESS.md) tracks verified scope, missing evidence and remaining milestones. Campaigns, channel consent and marketing delivery are still upcoming.
+The Phase 6 Growth track has delivered a CRM-backed acquisition overview, dynamic audiences, campaign authoring, enquiry forms, a lead-scoring workflow action, social planning, content drafting, private portal feedback, enquiry referral attribution and period reporting. Phase 6 remains open. Channel consent, marketing dispatch, journeys, external publishing, landing pages, rewards and full attribution are still pending. See the [Growth checkpoint](PHASE_6_PROGRESS.md) and [completion report](PHASE_6_COMPLETION_REPORT.md).

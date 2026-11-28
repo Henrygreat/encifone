@@ -19,4 +19,4 @@ The baseline has a tenant-scoped CRM with lead status, source, tags and score, l
 | 6.9 | Add referral attribution, approval and loyalty records with finance controls on rewards. |
 | 6.10 | Measure attribution, spend and actual collected revenue with documented cohort and event definitions. |
 
-See the [checkpoint](PHASE_6_PROGRESS.md) for validated scope and next steps.
+The [checkpoint](PHASE_6_PROGRESS.md) records validated work in each milestone, and the [completion report](PHASE_6_COMPLETION_REPORT.md) records the remaining scope and deployment checks. Campaign authoring is separate from consent, scheduling and dispatch. Continue with channel-specific consent, suppression and unsubscribe before connecting any marketing sender.

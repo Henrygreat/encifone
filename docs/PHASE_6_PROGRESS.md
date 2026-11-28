@@ -83,8 +83,12 @@ Implementation commit `8dab663`.
 
 ## 6.10 Analytics comparison slice
 
+Implementation commit `7bb44c7`.
+
 - `/growth/analytics` compares adjacent 7-, 30- or 90-day periods for CRM leads, clients, enquiries and referral attribution. It reports recorded receipt totals net of recorded refunds in each currency, visible only with `FINANCE_VIEW`. These totals have no marketing attribution.
 - `20261128235900_growth_form_utm` adds optional UTM source, medium and campaign to new form submissions. The dashboard shows up to 20 submitted source values per period without inferring missing traffic. The authenticated, rate-limited `GET /api/v1/growth/analytics/export` exports aggregate period comparisons with no contact data.
 - Remaining work includes first/last touch across a complete acquisition journey, attribution to payments or campaigns, spend, CAC, CPL, ROI, customer lifetime value, retention and churn, campaign and automation delivery metrics and browser validation.
+
+Final static validation passed with 134 Vitest tests, TypeScript, the Kora production build and Docker Compose configuration. Prisma applied all 35 migrations on isolated development PostgreSQL and reported no drift. ESLint reported two existing warnings. Browser verification of the new routes remains pending. Resume with channel-specific consent evidence, suppression and unsubscribe before adding a sender or scheduling service.
 
 See the [completion report](PHASE_6_COMPLETION_REPORT.md) for the overall status and release checks.

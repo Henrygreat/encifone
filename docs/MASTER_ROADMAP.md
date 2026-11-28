@@ -113,7 +113,7 @@ The [Phase 5.1 communications enhancement](PHASE_5_1_CAPSTONE_REPORT.md) adds an
 16. Platform Super Admin depth + subscription/billing self-serve
 17. Scope Creep Detection, Automated Client Reviews/ROI Engine, remaining AI agents, MCP server
 
-The owner-directed [Growth implementation track](PHASE_6_MARKETING_GROWTH.md) brings portions of Marketing & Lead Gen forward under the Phase 6 brief. The indicative sequence and its existing release criteria remain recorded above.
+The owner-directed [Growth implementation track](PHASE_6_MARKETING_GROWTH.md) brings portions of Marketing & Lead Gen forward under the Phase 6 brief. The indicative sequence and its existing release criteria remain recorded above. The [Phase 6 completion report](PHASE_6_COMPLETION_REPORT.md) lists the delivered slices and outstanding release gates.
 
 ## 4. Assumptions & dependencies (to validate before/at Phase 2)
 
