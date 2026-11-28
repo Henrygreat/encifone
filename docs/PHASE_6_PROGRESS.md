@@ -43,6 +43,14 @@ Implementation commit `0fad0bc`.
 
 ## 6.5 Workflow engine slice
 
+Implementation commit `234b235`.
+
 - The existing workflow engine supports the `rescore_lead` action. Supply `params.leadId` or an execution payload `leadId` through the existing workflow APIs. The workflow initiator needs active membership, workflow management and CRM management at execution. The action uses the existing deterministic CRM scoring and records its result in workflow history. Existing task and notification actions now reject foreign project or recipient IDs.
 - No migration, queue service, external dispatch or dependency was added. Typecheck, targeted lint and 134 Vitest tests passed. Integration tests exercise the engine directly and check authorised execution, foreign leads and initiators. Worker execution with this new action and browser validation remain pending.
 - Keep the Growth Automations link upcoming until a journey UI exists. Visual authoring, scheduling, retries per step, version snapshots, branching, provider actions and broader triggers remain open.
+
+## 6.6 Manual social planning slice
+
+- `/growth/social` stores social drafts, displays a month-filtered plan, supports editing and approval/reopening, and downloads approved text for manual publishing. It offers platform labels only. Dates are planning dates and trigger no delivery.
+- `20261128225000_growth_social_drafts` adds tenant-scoped `GrowthSocialDraft` records. Existing CRM read/manage capabilities govern reads and writes, organisation settings permission governs approval, and updates are revision-checked and audited.
+- Account connections, attachments, scheduler, network-specific previews, publication history, retries, engagement and provider APIs remain open. Browser validation remains pending.

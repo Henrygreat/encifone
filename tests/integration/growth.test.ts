@@ -8,6 +8,7 @@ import { saveCampaign, getCampaign, changeCampaign, listCampaigns } from "@/modu
 import { createGrowthForm, listGrowthForms, getPublishedForm, publishGrowthForm, recordEnquiry } from "@/modules/growth/forms";
 import { executeWorkflowExecution } from "@/modules/workflows/engine";
 import { writeAuditLog } from "@/core/audit";
+import { getSocialDraft, listSocialDrafts, reviewSocialDraft, saveSocialDraft } from "@/modules/growth/social";
 import { membershipIdFor } from "../helpers/membership";
 
 it("filters CRM acquisition by organisation, source and cohort without exposing restricted data", async () => {
@@ -104,6 +105,17 @@ it("filters CRM acquisition by organisation, source and cohort without exposing 
     await expect(execute(foreignLead.id, acting.userId)).rejects.toThrow(/Lead not found/);
     await expect(execute(captured[0].id, foreign.userId)).rejects.toThrow(/cannot manage leads/);
     await expect(execute(captured[0].id, acting.userId)).resolves.toMatchObject({ status: "SUCCEEDED" });
+
+    const post = { title: "Social launch", platform: "LinkedIn" as const, body: "Launch announcement", plannedDate: "2026-11-23" };
+    const postId = await saveSocialDraft(acting, post);
+    await expect(listSocialDrafts(acting, "2026-11-01", "2026-12-01")).resolves.toMatchObject([{ id: postId }]);
+    await expect(listSocialDrafts(foreign, "2026-11-01", "2026-12-01")).resolves.toEqual([]);
+    await expect(getSocialDraft(foreign, postId)).rejects.toThrow(/not found/);
+    await expect(reviewSocialDraft(foreign, postId, 0, true)).rejects.toHaveProperty("issues");
+    await reviewSocialDraft(acting, postId, 0, true);
+    await expect(saveSocialDraft(acting, post, { id: postId, revision: 1 })).rejects.toHaveProperty("issues");
+    await reviewSocialDraft(acting, postId, 1, false);
+    await expect(getSocialDraft(acting, postId)).resolves.toMatchObject({ approvedAt: null, revision: 2 });
   } finally {
     for (const owner of [acting, foreign]) {
       await prisma.auditLog.deleteMany({ where: { organisationId: owner.organisationId } });

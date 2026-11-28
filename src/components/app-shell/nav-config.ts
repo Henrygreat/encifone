@@ -99,7 +99,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Lead capture forms", href: "/growth/forms", icon: LayoutTemplate },
       { label: "Landing Pages", icon: LayoutTemplate },
       { label: "Automations", icon: Workflow },
-      { label: "Social Media", icon: Megaphone },
+      { label: "Social Media", href: "/growth/social", icon: Megaphone },
       { label: "Content Studio", icon: FileText },
       { label: "Reviews & Reputation", icon: ShieldCheck },
       { label: "Referrals & Loyalty", icon: Users },
