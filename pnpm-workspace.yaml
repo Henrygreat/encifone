@@ -1,3 +1,7 @@
+packages:
+  - docker/runtime/*
+injectWorkspacePackages: true
+
 overrides:
   # Transitive dependency of prisma/@prisma/config — pins past a known
   # ReDoS advisory (GHSA-7589-6fvf-x4pw) without jumping to effect's

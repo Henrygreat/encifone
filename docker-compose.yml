@@ -23,9 +23,16 @@ name: clientos-ai
 # (or `pnpm docker:local` — see package.json), which adds a local
 # PostgreSQL 18 + pgvector container and republishes ports for host access.
 
+x-log-rotation: &log-rotation
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   redis:
     image: redis:7-alpine
+    logging: *log-rotation
     restart: unless-stopped
     volumes:
       - redis_data:/data
@@ -43,22 +50,18 @@ services:
   migrate:
     build:
       context: .
-      target: deps
-      args:
-        # Set GIT_SHA as an env var wherever `docker compose build` runs
-        # (Coolify or CI) to have it picked up here automatically — falls
-        # back to "unknown" otherwise. See docs/ROLLBACK.md.
-        GIT_SHA: ${GIT_SHA:-unknown}
+      target: migrate
+    logging: *log-rotation
     environment:
       # Only what `prisma migrate deploy` actually reads — nothing else.
       DATABASE_URL: ${DATABASE_URL}
-    command: ["node_modules/.bin/prisma", "migrate", "deploy"]
     restart: "no"
     deploy:
       resources:
         limits: { cpus: "0.50", memory: 512M }
 
   app:
+    logging: *log-rotation
     build:
       context: .
       target: app
@@ -115,6 +118,7 @@ services:
         condition: service_completed_successfully
 
   worker:
+    logging: *log-rotation
     build:
       context: .
       target: worker

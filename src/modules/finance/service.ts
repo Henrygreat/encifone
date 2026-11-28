@@ -27,7 +27,7 @@ import { invoiceCheckoutAvailable } from "./invoice-checkout";
 import { writeAuditLog } from "@/core/audit";
 import { Capability } from "@/core/permissions";
 import type { ActiveMembership } from "@/core/tenancy";
-import { NotFoundError, ValidationError } from "@/lib/api";
+import { NotFoundError, ValidationError } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
 import { requireCapability } from "@/modules/operations/auth";
 import type {

@@ -3,6 +3,7 @@ lockfileVersion: '9.0'
 settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
+  injectWorkspacePackages: true
 
 overrides:
   effect: ^3.22.1
@@ -177,6 +178,9 @@ importers:
       dotenv-cli:
         specifier: ^11.1.0
         version: 11.1.0
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       eslint:
         specifier: ^9
         version: 9.39.5(jiti@2.7.0)
@@ -204,6 +208,45 @@ importers:
       vitest:
         specifier: 5.1.1
         version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(vite@8.3.8(@types/node@20.19.43)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
+  docker/runtime/migrate:
+    dependencies:
+      dotenv:
+        specifier: 18.0.10
+        version: 18.0.10
+      prisma:
+        specifier: 7.10.1
+        version: 7.10.1(@types/node@20.19.43)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@5.9.3)
+
+  docker/runtime/worker:
+    dependencies:
+      '@prisma/adapter-pg':
+        specifier: 7.10.1
+        version: 7.10.1
+      '@prisma/client':
+        specifier: 7.10.1
+        version: 7.10.1(prisma@7.10.1(@types/node@20.19.43)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@5.9.3))(typescript@5.9.3)
+      bullmq:
+        specifier: 6.7.10
+        version: 6.7.10(ioredis@6.1.0)(pg@8.23.1)
+      date-fns:
+        specifier: ^4.4.0
+        version: 4.4.0
+      ioredis:
+        specifier: 6.1.0
+        version: 6.1.0
+      pdfkit:
+        specifier: ^0.21.0
+        version: 0.21.0
+      qrcode:
+        specifier: ^1.5.4
+        version: 1.5.4
+      stripe:
+        specifier: ^23.2.0
+        version: 23.2.0(@types/node@20.19.43)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
 packages:
 

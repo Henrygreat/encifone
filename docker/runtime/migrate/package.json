@@ -1,0 +1,9 @@
+{
+  "name": "@encifone/docker-migrate",
+  "version": "0.1.0",
+  "private": true,
+  "dependencies": {
+    "dotenv": "18.0.10",
+    "prisma": "7.10.1"
+  }
+}

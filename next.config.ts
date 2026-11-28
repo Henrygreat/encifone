@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
   // here, so it's off rather than sprinkling `"use cache"` boundaries
   // through pages that are dynamic by design.
   cacheComponents: false,
+  // Limit Next's page-data/static generation fan-out on the shared build host.
+  ...(process.env.APP_DOCKER_BUILD === "1" && { experimental: { cpus: 2 } }),
   turbopack: {
     rules: {
       "*.css": {

@@ -78,6 +78,7 @@
     "@types/react-dom": "^19",
     "@types/three": "0.187.0",
     "dotenv-cli": "^11.1.0",
+    "esbuild": "0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "prettier": "^3.10.1",

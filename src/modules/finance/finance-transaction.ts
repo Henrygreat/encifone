@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { ValidationError } from "@/lib/api";
+import { ValidationError } from "@/lib/api-errors";
 
 // Balance and schedule changes share the same organisation lock.
 export async function financeTransaction<T>(

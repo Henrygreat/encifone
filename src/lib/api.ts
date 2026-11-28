@@ -3,6 +3,9 @@ import type { ZodSchema } from "zod";
 import { ForbiddenError } from "@/core/permissions";
 import { NoActiveOrganisationError, UnauthenticatedError } from "@/core/tenancy";
 import { RateLimitError } from "@/lib/rate-limit";
+import { NotFoundError, ValidationError } from "@/lib/api-errors";
+
+export { NotFoundError, ValidationError } from "@/lib/api-errors";
 
 export async function parseJsonBody<T>(request: Request, schema: ZodSchema<T>): Promise<T> {
   const body = await request.json().catch(() => null);
@@ -22,24 +25,6 @@ export function parseQuery<T>(request: Request, schema: ZodSchema<T>): T {
     throw new ValidationError(result.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`));
   }
   return result.data;
-}
-
-export class ValidationError extends Error {
-  issues: string[];
-  constructor(issues: string[]) {
-    super("Invalid request body.");
-    this.name = "ValidationError";
-    this.issues = issues;
-  }
-}
-
-/** Shared "record not found (or not visible to this tenant)" error — a module
- * never needs its own copy; using one class keeps the 404 mapping in one place. */
-export class NotFoundError extends Error {
-  constructor(message = "The requested record was not found.") {
-    super(message);
-    this.name = "NotFoundError";
-  }
 }
 
 /** Maps known domain errors to the right HTTP status instead of a blanket 500. */

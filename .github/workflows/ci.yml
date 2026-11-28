@@ -235,14 +235,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build images
         run: |
-          docker build --target deps -t encifone-deps:ci .
+          docker build --target migrate -t encifone-migrate:ci .
           docker build --target app -t encifone-app:ci .
           docker build --target worker -t encifone-worker:ci .
       - name: Run migrate (one-shot — exit 0 is success, not a failed service)
         run: |
           docker run --rm --network host \
             -e DATABASE_URL="postgresql://clientos:clientos_ci_password@localhost:5432/clientos" \
-            encifone-deps:ci node_modules/.bin/prisma migrate deploy
+            encifone-migrate:ci
           echo "migrate exited 0 — treated as successful completion."
       - name: Start app (actual production image)
         run: |

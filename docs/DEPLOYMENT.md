@@ -8,6 +8,8 @@
 
 ## 1. Local development
 
+See [Docker build and Coolify optimisation](DEPLOYMENT_OPTIMISATION.md) for build targets, migration gates, resource limits, and image and cache retention on the 8 GB deployment host.
+
 Two compose files, used together — never deploy with the local one:
 
 ```bash
