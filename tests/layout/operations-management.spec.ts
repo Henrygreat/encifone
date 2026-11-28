@@ -25,6 +25,8 @@ test("operations modules provide working management even in an empty tenant", as
       values: { "Asset reference": "SET-001", "Asset type": "IT hardware" }, status: "MAINTENANCE" },
     { route: "/service-requests", noun: "request", caption: "Title", name: "Equipment setup",
       values: { Description: "Install the approved equipment." }, status: "TRIAGED" },
+    { route: "/helpdesk", noun: "ticket", caption: "Subject", name: "Equipment fault",
+      values: { Description: "Inspect the faulty equipment." }, status: "PENDING" },
   ];
   for (const entry of cases) {
     await page.goto(entry.route);
@@ -45,4 +47,7 @@ test("operations modules provide working management even in an empty tenant", as
     await page.getByRole("button", { name: `View ${entry.name}` }).click();
     await expect(page.getByRole("button", { name: "Close details" })).toBeVisible();
   }
+  await page.goto("/resource-planning");
+  await expect(page.getByText("Billable hours", { exact: true })).toBeVisible();
+  await expect(page.getByText("0.0", { exact: true })).toHaveCount(2);
 });

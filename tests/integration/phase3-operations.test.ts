@@ -7,6 +7,7 @@ import { createProject, getProject } from "@/modules/projects/service";
 import { createWorkflowDefinition, triggerWorkflowExecution } from "@/modules/workflows/service";
 import { membershipIdFor } from "../helpers/membership";
 import { createAsset, updateAsset } from "@/modules/assets/service";
+import { createTicket, updateTicket } from "@/modules/helpdesk/service";
 import { createKnowledgeArticle, createKnowledgeCategory, updateKnowledgeArticle } from "@/modules/knowledge/service";
 import { createServiceRequest, updateServiceRequest } from "@/modules/service-requests/service";
 
@@ -61,12 +62,15 @@ describe("Phase 3 tenant isolation", () => {
     await expect(createKnowledgeArticle(owner, { ...articleInput, categoryId: category.id })).rejects.toThrow("Knowledge category not found");
     await expect(createAsset(owner, { ...assetInput, clientId: foreign.id })).rejects.toThrow("Client not found");
     await expect(createServiceRequest(owner, { title: "Setup", clientId: foreign.id })).rejects.toThrow("Client not found");
+    await expect(createTicket(owner, { subject: "Fault", clientId: foreign.id })).rejects.toThrow("Client not found");
     const article = await createKnowledgeArticle(owner, articleInput);
     const asset = await createAsset(owner, assetInput);
     const request = await createServiceRequest(owner, { title: "Setup", clientId: client.id });
+    const ticket = await createTicket(owner, { subject: "Fault", clientId: client.id });
     await expect(updateKnowledgeArticle(owner, article.id, { categoryId: category.id })).rejects.toThrow("Knowledge category not found");
     await expect(updateAsset(owner, asset.id, { assignedMembershipId: outsider.membershipId })).rejects.toThrow("Membership not found");
     await expect(updateServiceRequest(owner, request.id, { clientId: foreign.id })).rejects.toThrow("Client not found");
+    await expect(updateTicket(owner, ticket.id, { assignedMembershipId: outsider.membershipId })).rejects.toThrow("Membership not found");
     await expect(updateAsset(outsider, asset.id, { status: "RETIRED" })).rejects.toThrow("Asset not found");
     await expect(updateAsset({ ...owner, role: "READ_ONLY_AUDITOR" }, asset.id, { status: "RETIRED" })).rejects.toThrow();
   });

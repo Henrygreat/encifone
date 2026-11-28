@@ -65,8 +65,27 @@ export async function getTicket(acting: ActiveMembership, id: string) {
   return ticket;
 }
 
+async function assertLinkedRecords(organisationId: string, input: Partial<CreateTicketInput>) {
+  if (input.clientId && !await prisma.client.findFirst({ where: { id: input.clientId, organisationId }, select: { id: true } })) {
+    throw new NotFoundError("Client not found.");
+  }
+  if (input.serviceRequestId && !await prisma.serviceRequest.findFirst({ where: { id: input.serviceRequestId, organisationId }, select: { id: true } })) {
+    throw new NotFoundError("Service request not found.");
+  }
+  if (input.assetId && !await prisma.asset.findFirst({ where: { id: input.assetId, organisationId }, select: { id: true } })) {
+    throw new NotFoundError("Asset not found.");
+  }
+  if (input.assignedMembershipId && !await prisma.membership.findFirst({ where: { id: input.assignedMembershipId, organisationId }, select: { id: true } })) {
+    throw new NotFoundError("Membership not found.");
+  }
+  if (input.assignedTeamId && !await prisma.team.findFirst({ where: { id: input.assignedTeamId, organisationId }, select: { id: true } })) {
+    throw new NotFoundError("Team not found.");
+  }
+}
+
 export async function createTicket(acting: ActiveMembership, input: CreateTicketInput) {
   requireCapability(acting, Capability.HELPDESK_MANAGE);
+  await assertLinkedRecords(acting.organisationId, input);
 
   const reference = await nextTicketReference(acting.organisationId);
   const ticket = await prisma.helpdeskTicket.create({
@@ -104,6 +123,7 @@ export async function createTicket(acting: ActiveMembership, input: CreateTicket
 export async function updateTicket(acting: ActiveMembership, id: string, input: UpdateTicketInput) {
   requireCapability(acting, Capability.HELPDESK_MANAGE);
   const existing = await assertTicketInOrg(acting.organisationId, id);
+  await assertLinkedRecords(acting.organisationId, input);
 
   const ticket = await prisma.helpdeskTicket.update({
     where: { id },
