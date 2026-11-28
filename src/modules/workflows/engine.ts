@@ -1,6 +1,8 @@
 import { Prisma, WorkflowExecutionStatus } from "@prisma/client";
 import { writeAuditLog } from "@/core/audit";
+import { Capability, roleHasCapability } from "@/core/permissions";
 import { prisma } from "@/lib/prisma";
+import { calculateLeadScore } from "@/modules/intelligence/lead-scoring";
 import { recomputeProjectProgress } from "@/modules/projects/service";
 
 interface WorkflowAction {
@@ -8,11 +10,37 @@ interface WorkflowAction {
   params?: Record<string, unknown>;
 }
 
-async function runAction(organisationId: string, payload: Record<string, unknown> | null, action: WorkflowAction) {
+async function runAction(organisationId: string, executionId: string, payload: Record<string, unknown> | null, action: WorkflowAction) {
   switch (action.type) {
+    case "rescore_lead": {
+      const leadId = action.params?.leadId ?? payload?.leadId;
+      if (typeof leadId !== "string" || !leadId || leadId.length > 64) throw new Error("A valid lead ID is required.");
+      // Use the original attributed trigger, never an actor supplied in the payload.
+      const trigger = await prisma.auditLog.findFirst({
+        where: { organisationId, resourceType: "WorkflowExecution", resourceId: executionId, action: "workflow.execution_triggered" },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { actorUserId: true },
+      });
+      const membership = trigger?.actorUserId && await prisma.membership.findFirst({
+        where: { organisationId, userId: trigger.actorUserId, status: "ACTIVE" }, select: { role: true },
+      });
+      if (!membership || !roleHasCapability(membership.role, Capability.CRM_MANAGE) ||
+          !roleHasCapability(membership.role, Capability.WORKFLOW_MANAGE)) {
+        throw new Error("The workflow initiator cannot manage leads.");
+      }
+      const where = { id: leadId, organisationId, deletedAt: null };
+      const lead = await prisma.lead.findFirst({ where });
+      if (!lead) throw new Error("Lead not found in this organisation.");
+      const { score } = calculateLeadScore(lead);
+      const saved = await prisma.lead.updateMany({ where: { ...where, updatedAt: lead.updatedAt }, data: { score } });
+      if (saved.count !== 1) throw new Error("Lead changed during scoring. Retry with current data.");
+      return { leadId, score };
+    }
     case "create_task": {
       const title = String(action.params?.title ?? "Workflow task");
       const projectId = typeof action.params?.projectId === "string" ? action.params.projectId : null;
+      if (projectId && !await prisma.project.findFirst({ where: { id: projectId, organisationId }, select: { id: true } })) {
+        throw new Error("Project not found in this organisation.");
+      }
       const task = await prisma.task.create({
         data: {
           organisationId,
@@ -42,6 +70,9 @@ async function runAction(organisationId: string, payload: Record<string, unknown
     case "create_notification": {
       const recipientMembershipId = typeof action.params?.recipientMembershipId === "string" ? action.params.recipientMembershipId : null;
       if (!recipientMembershipId) return { skipped: "missing recipientMembershipId" };
+      if (!await prisma.membership.findFirst({ where: { id: recipientMembershipId, organisationId, status: "ACTIVE" }, select: { id: true } })) {
+        throw new Error("Recipient not found in this organisation.");
+      }
       const title = String(action.params?.title ?? "Workflow update");
       const body = typeof action.params?.body === "string" ? action.params.body : null;
       await prisma.notification.create({
@@ -78,6 +109,7 @@ export async function executeWorkflowExecution(executionId: string) {
   });
 
   if (!execution) return;
+  if (execution.workflowDefinition.organisationId !== execution.organisationId) throw new Error("Workflow organisation mismatch.");
   if (execution.status === WorkflowExecutionStatus.SUCCEEDED) return;
 
   const now = new Date();
@@ -95,9 +127,12 @@ export async function executeWorkflowExecution(executionId: string) {
   const payload = (execution.payload as Record<string, unknown> | null) ?? null;
 
   try {
+    if (execution.workflowDefinition.status !== "ACTIVE" && actions.some((action) => action.type === "rescore_lead")) {
+      throw new Error("Lead scoring workflow is disabled.");
+    }
     const results: Array<Record<string, unknown>> = [];
     for (const action of actions) {
-      results.push(await runAction(execution.organisationId, payload, action));
+      results.push(await runAction(execution.organisationId, execution.id, payload, action));
     }
 
     await prisma.workflowExecution.update({

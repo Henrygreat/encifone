@@ -22,6 +22,8 @@ Implementation commit `e3a8b62`.
 
 ## 6.3 Campaign authoring slice
 
+Implementation commit `11652d8`.
+
 - `/growth/campaigns` lists tenant campaigns and supports audience selection, plain-text composition, sample first-name substitution, desktop/mobile previews, draft editing, review, approval, reopening, duplication and cancellation.
 - `20261128213000_growth_campaigns` adds `GrowthCampaign` with a composite tenant/audience foreign key. Status and draft changes use optimistic revision checks and transactional audit logs. `CRM_VIEW` gates reads, `CRM_MANAGE` gates authoring, and `ORG_UPDATE_SETTINGS` gates approval. The audience dropdown shows up to 100 alphabetically listed records.
 - Prisma generation, schema validation, isolated migration and drift checks, typecheck, targeted lint and all 134 Vitest tests passed. Tests cover cross-tenant lookup and audience assignment, stale revisions, approval permissions, duplication and cancellation. Browser validation remains pending.
@@ -31,8 +33,16 @@ Preserve the single Next.js Docker build and the recovery runbook safeguards.
 
 ## 6.4 Lead capture slice
 
+Implementation commit `0fad0bc`.
+
 - `/growth/forms` supports creating enquiry forms with optional company and phone fields, publishing and unpublishing, copying iframe markup, and viewing submission counts. `/capture/[key]` serves published forms by opaque UUID.
 - `20261128221000_growth_forms` adds form and submission records. Submission, CRM lead creation with existing scoring, and audit logging run in one transaction. A unique form/request key prevents replay. Public posting uses input limits, a honeypot and fail-closed Redis rate limiting. Configure the reverse proxy to supply the client IP header reliably.
 - `CRM_VIEW` gates form listing, `CRM_MANAGE` gates authoring, and `ORG_UPDATE_SETTINGS` gates publishing. Submissions never set a CRM marketing consent flag.
 - Schema validation, client generation, isolated migration, no-drift check, typecheck, targeted lint and all 134 Vitest tests passed. Tests cover publish permissions, foreign forms, replay and CRM mapping. Rendering, cross-origin embedding and public browser submission remain pending.
 - Landing pages remain upcoming. Conditional steps, arbitrary field mapping, CRM contact conversion, consent, verified installs, notifications and conversion rates remain open.
+
+## 6.5 Workflow engine slice
+
+- The existing workflow engine supports the `rescore_lead` action. Supply `params.leadId` or an execution payload `leadId` through the existing workflow APIs. The workflow initiator needs active membership, workflow management and CRM management at execution. The action uses the existing deterministic CRM scoring and records its result in workflow history. Existing task and notification actions now reject foreign project or recipient IDs.
+- No migration, queue service, external dispatch or dependency was added. Typecheck, targeted lint and 134 Vitest tests passed. Integration tests exercise the engine directly and check authorised execution, foreign leads and initiators. Worker execution with this new action and browser validation remain pending.
+- Keep the Growth Automations link upcoming until a journey UI exists. Visual authoring, scheduling, retries per step, version snapshots, branching, provider actions and broader triggers remain open.

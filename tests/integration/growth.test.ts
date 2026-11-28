@@ -6,6 +6,8 @@ import { getGrowthOverview } from "@/modules/growth/overview";
 import { createAudience, previewAudience } from "@/modules/growth/audiences";
 import { saveCampaign, getCampaign, changeCampaign, listCampaigns } from "@/modules/growth/campaigns";
 import { createGrowthForm, listGrowthForms, getPublishedForm, publishGrowthForm, recordEnquiry } from "@/modules/growth/forms";
+import { executeWorkflowExecution } from "@/modules/workflows/engine";
+import { writeAuditLog } from "@/core/audit";
 import { membershipIdFor } from "../helpers/membership";
 
 it("filters CRM acquisition by organisation, source and cohort without exposing restricted data", async () => {
@@ -84,6 +86,24 @@ it("filters CRM acquisition by organisation, source and cohort without exposing 
     await expect(listGrowthForms(foreign, 1)).resolves.toEqual([]);
     await publishGrowthForm(acting, formId, false);
     await expect(recordEnquiry(publicKey, { ...submit, requestKey: randomUUID() })).rejects.toThrow(/not found/i);
+
+    const workflow = await prisma.workflowDefinition.create({ data: {
+      name: "Recalculate lead score", organisationId: acting.organisationId, triggerEvent: "manual",
+      actions: [{ type: "rescore_lead" }],
+    } });
+    const execute = async (leadId: string, userId: string) => {
+      const execution = await prisma.workflowExecution.create({ data: {
+        workflowDefinitionId: workflow.id, organisationId: acting.organisationId, payload: { leadId },
+      } });
+      await writeAuditLog({ organisationId: acting.organisationId, actorUserId: userId, action: "workflow.execution_triggered",
+        resourceType: "WorkflowExecution", resourceId: execution.id });
+      await executeWorkflowExecution(execution.id);
+      return prisma.workflowExecution.findUniqueOrThrow({ where: { id: execution.id } });
+    };
+    const foreignLead = await prisma.lead.findFirstOrThrow({ where: { organisationId: foreign.organisationId } });
+    await expect(execute(foreignLead.id, acting.userId)).rejects.toThrow(/Lead not found/);
+    await expect(execute(captured[0].id, foreign.userId)).rejects.toThrow(/cannot manage leads/);
+    await expect(execute(captured[0].id, acting.userId)).resolves.toMatchObject({ status: "SUCCEEDED" });
   } finally {
     for (const owner of [acting, foreign]) {
       await prisma.auditLog.deleteMany({ where: { organisationId: owner.organisationId } });
