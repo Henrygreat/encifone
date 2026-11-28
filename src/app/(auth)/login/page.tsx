@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -21,7 +20,6 @@ const loginSchema = z.object({
 type LoginInput = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
-  const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,
@@ -40,7 +38,9 @@ export default function LoginPage() {
       setServerError("Invalid email or password.");
       return;
     }
-    router.push("/dashboard");
+    // Credentials sign-in changes cookies outside the App Router. A fresh
+    // document request avoids reusing an unauthenticated dashboard response.
+    window.location.assign("/dashboard");
   }
 
   return (
