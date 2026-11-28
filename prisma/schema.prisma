@@ -81,6 +81,7 @@ model Organisation {
   growthContentDrafts GrowthContentDraft[]
   growthBrandVoice GrowthBrandVoice?
   growthFeedback GrowthFeedback[]
+  growthReferralLinks GrowthReferralLink[]
   inboxConversations InboxConversation[]
   chatWidgets ChatWidget[]
   inboxMailboxes InboxMailbox[]
@@ -647,7 +648,9 @@ model GrowthForm {
   createdAt      DateTime @default(now())
   organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
   submissions    GrowthFormSubmission[]
+  referralLinks  GrowthReferralLink[]
 
+  @@unique([organisationId, id])
   @@index([organisationId, createdAt, id])
 }
 
@@ -659,9 +662,42 @@ model GrowthFormSubmission {
   createdAt   DateTime @default(now())
   form        GrowthForm @relation(fields: [formId], references: [id], onDelete: Cascade)
   lead        Lead?      @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  referral    GrowthReferralAttribution?
 
   @@unique([formId, requestKey])
   @@index([formId, createdAt, id])
+}
+
+model GrowthReferralLink {
+  id             String @id @default(cuid())
+  organisationId String
+  clientId       String
+  formId         String
+  code           String @unique @default(uuid())
+  active         Boolean @default(true)
+  createdAt      DateTime @default(now())
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  client         Client @relation(fields: [organisationId, clientId], references: [organisationId, id], onDelete: NoAction)
+  form           GrowthForm @relation(fields: [organisationId, formId], references: [organisationId, id], onDelete: NoAction)
+  attributions   GrowthReferralAttribution[]
+
+  @@unique([id, formId])
+  @@index([organisationId, createdAt, id])
+  @@index([organisationId, clientId])
+  @@index([organisationId, formId])
+}
+
+model GrowthReferralAttribution {
+  submissionId   String @id
+  referralLinkId String
+  formId         String
+  recipientKey   String
+  createdAt      DateTime @default(now())
+  submission     GrowthFormSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  referralLink   GrowthReferralLink @relation(fields: [referralLinkId, formId], references: [id, formId], onDelete: NoAction)
+
+  @@unique([formId, recipientKey])
+  @@index([referralLinkId, createdAt])
 }
 
 model Contact {
@@ -1033,6 +1069,7 @@ enum ClientLifecycleStage {
 
 model Client {
   growthFeedback GrowthFeedback[]
+  growthReferralLinks GrowthReferralLink[]
   id                       String               @id @default(cuid())
   organisationId           String
   companyId                String?

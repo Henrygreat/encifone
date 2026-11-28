@@ -24,8 +24,12 @@ async function submit(key: string, form: FormData) {
   const data = enquiry.safeParse({
     requestKey: form.get("requestKey"), firstName: form.get("firstName"), lastName: form.get("lastName"),
     email: form.get("email"), company: form.get("company") ?? "", phone: form.get("phone") ?? "", message: form.get("message"),
+    referralCode: z.uuid().safeParse(form.get("referralCode")).data,
   });
-  if (!data.success) redirect(`${href}?result=invalid`);
+  if (!data.success) {
+    const code = z.uuid().safeParse(form.get("referralCode")).data;
+    redirect(`${href}?result=invalid${code ? `&ref=${code}` : ""}`);
+  }
   try {
     await recordEnquiry(key, data.data);
   } catch (error) {
@@ -36,13 +40,14 @@ async function submit(key: string, form: FormData) {
 }
 
 export default async function Capture({ params, searchParams }: {
-  params: Promise<{ key: string }>; searchParams: Promise<{ result?: string }>;
+  params: Promise<{ key: string }>; searchParams: Promise<{ result?: string; ref?: string }>;
 }) {
   const key = z.uuid().safeParse((await params).key).data;
   if (!key) notFound();
   const form = await getPublishedForm(key);
   if (!form) notFound();
-  const { result } = await searchParams;
+  const { result, ref } = await searchParams;
+  const referral = z.uuid().safeParse(ref).data;
   const messages = { limited: "Too many attempts. Try again in a few minutes.", unavailable: "This form is temporarily unavailable.", invalid: "Check the required fields and try again." } as const;
   const error = result === "limited" || result === "unavailable" || result === "invalid" ? messages[result] : null;
   return <main className="mx-auto w-full max-w-xl p-4">
@@ -52,6 +57,7 @@ export default async function Capture({ params, searchParams }: {
         {result === "received" ? <p role="status">Your enquiry was received.</p> : <form action={submit.bind(null, key)} className="space-y-3">
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <input type="hidden" name="requestKey" value={randomUUID()} />
+          {referral && <input type="hidden" name="referralCode" value={referral} />}
           <div hidden><Label>Leave this field blank<Input name="websiteUrl" autoComplete="off" tabIndex={-1} /></Label></div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Label className="grid gap-1">First name<Input name="firstName" autoComplete="given-name" required maxLength={120} /></Label>

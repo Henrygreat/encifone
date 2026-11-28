@@ -6,6 +6,7 @@ import { NotFoundError } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
 import { calculateLeadScore } from "@/modules/intelligence/lead-scoring";
 import { requireCapability } from "@/modules/operations/auth";
+import { attributeReferral } from "./referrals";
 
 export const formDefinition = z.object({
   title: z.string().trim().min(1).max(100),
@@ -22,6 +23,7 @@ export const enquiry = z.object({
   company: z.string().trim().max(200),
   phone: z.string().trim().max(40),
   message: z.string().trim().min(1).max(3000),
+  referralCode: z.uuid().optional(),
 });
 
 export async function createGrowthForm(acting: ActiveMembership, input: z.infer<typeof formDefinition>) {
@@ -83,7 +85,10 @@ export async function recordEnquiry(publicKey: string, input: z.infer<typeof enq
       organisationId: form.organisationId, firstName: data.firstName, lastName: data.lastName || null,
       email: data.email, phone, companyName, source, notes: data.message, score, createdAt,
     }, select: { id: true } });
-    await tx.growthFormSubmission.update({ where: { formId_requestKey: { formId: form.id, requestKey: data.requestKey } }, data: { leadId: lead.id } });
+    const submission = await tx.growthFormSubmission.update({ where: { formId_requestKey: { formId: form.id, requestKey: data.requestKey } },
+      data: { leadId: lead.id }, select: { id: true } });
+    if (data.referralCode) await attributeReferral(tx, { organisationId: form.organisationId, formId: form.id, submissionId: submission.id,
+      code: data.referralCode, email: data.email });
     await writeAuditLog({ organisationId: form.organisationId, actorUserId: null, action: "growth.form_submitted",
       resourceType: "GrowthForm", resourceId: form.id, metadata: { leadId: lead.id } }, tx);
   });

@@ -67,6 +67,14 @@ Implementation commit `20bf76c`.
 
 ## 6.8 Portal feedback slice
 
+Implementation commit `067d6d9`.
+
 - `/portal/feedback` accepts feedback from an authenticated client portal session regardless of sentiment. Staff can share that URL from `/growth/reputation`, which shows a tenant-scoped, date-filtered inbox with response count, NPS and satisfaction rate. No responses yields unavailable scores. NPS is promoters (9–10) minus detractors (0–6) as a percentage of responses. Satisfaction is the proportion of ratings of 4 or 5.
 - `20261128233000_growth_feedback` adds `GrowthFeedback` with tenant/client integrity and request deduplication. The submission action verifies a portal session, derives client ownership from it, applies Redis rate limits and writes an audit log. Staff reporting requires `CRM_VIEW`.
 - Remaining work includes invitations, surveys with configurable questions, escalation, AI response drafts, review platform connections, and browser verification.
+
+## 6.9 Referral link slice
+
+- `/growth/referrals` creates and revokes opaque referral URLs for a tenant client and published enquiry form. The existing capture flow records the first qualifying submission per email and form across links. It skips self-referrals matched against the client’s primary contact or portal account addresses. Revoked and foreign codes have no referral effect. Ordinary enquiries can still be captured.
+- `20261128235000_growth_referrals` adds `GrowthReferralLink` and `GrowthReferralAttribution`. `20261128235100_growth_referral_cleanup_order` defers the attribution FK check so organisation-owned relations can cascade in a single transaction. Neither migration removes data.
+- This is enquiry attribution. The system does not verify control of the submitted email, qualify customer conversions, award points, approve rewards, create credits or pay funds. Programme rules, financial controls, loyalty history and browser verification remain open.

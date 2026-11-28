@@ -12,6 +12,7 @@ import { getSocialDraft, listSocialDrafts, reviewSocialDraft, saveSocialDraft } 
 import { generateContent, getContentDraft, reviewContent, saveContent, saveVoice } from "@/modules/growth/studio";
 import * as aiGateway from "@/lib/ai-gateway";
 import { getFeedbackReport, recordFeedback } from "@/modules/growth/feedback";
+import { createReferralLink, loadReferrals, revokeReferral } from "@/modules/growth/referrals";
 import { membershipIdFor } from "../helpers/membership";
 
 it("filters CRM acquisition by organisation, source and cohort without exposing restricted data", async () => {
@@ -84,7 +85,7 @@ it("filters CRM acquisition by organisation, source and cohort without exposing 
     await publishGrowthForm(acting, formId, true);
     await expect(getPublishedForm(publicKey)).resolves.toEqual({ title: "Request a quote", description: "Tell us about your enquiry.", collectCompany: true, collectPhone: false });
     await Promise.all([recordEnquiry(publicKey, submit), recordEnquiry(publicKey, submit)]);
-    const captured = await prisma.lead.findMany({ where: { source: "Website form", email: submit.email } });
+    const captured = await prisma.lead.findMany({ where: { organisationId: acting.organisationId, source: "Website form", email: submit.email } });
     expect(captured).toHaveLength(1);
     expect(captured[0]).toMatchObject({ organisationId: acting.organisationId, companyName: "Example", phone: null });
     await expect(listGrowthForms(foreign, 1)).resolves.toEqual([]);
@@ -147,6 +148,19 @@ it("filters CRM acquisition by organisation, source and cohort without exposing 
     await recordFeedback(portal, { requestKey: randomUUID(), recommendation: 3, satisfaction: 2, comment: "Needs more detail" });
     await expect(getFeedbackReport(acting, 30, 1)).resolves.toMatchObject({ responses: 2, nps: 0, csat: 50 });
     await expect(getFeedbackReport(foreign, 30, 1)).resolves.toMatchObject({ rows: [], responses: 0, nps: null, csat: null });
+    await publishGrowthForm(acting, formId, true);
+    await expect(createReferralLink(foreign, { clientId: client.id, formId })).rejects.toHaveProperty("issues");
+    const link = await createReferralLink(acting, { clientId: client.id, formId });
+    await prisma.clientPortalUser.create({ data: { organisationId: acting.organisationId, clientId: client.id,
+      email: `referrer-${randomUUID()}@test.clientos.invalid` } }).then((user) =>
+        recordEnquiry(publicKey, { ...submit, requestKey: randomUUID(), referralCode: link.code, email: user.email }));
+    const referredEmail = "referred@example.test";
+    await Promise.all([1, 2].map(() => recordEnquiry(publicKey, { ...submit, email: referredEmail, requestKey: randomUUID(), referralCode: link.code })));
+    await expect(loadReferrals(acting, 1)).resolves.toMatchObject({ links: [{ id: link.id, _count: { attributions: 1 } }] });
+    await expect(loadReferrals(foreign, 1)).resolves.toMatchObject({ links: [] });
+    await revokeReferral(acting, link.id);
+    await recordEnquiry(publicKey, { ...submit, email: "after-revocation@example.test", requestKey: randomUUID(), referralCode: link.code });
+    await expect(loadReferrals(acting, 1)).resolves.toMatchObject({ links: [{ active: false, _count: { attributions: 1 } }] });
   } finally {
     for (const owner of [acting, foreign]) {
       await prisma.auditLog.deleteMany({ where: { organisationId: owner.organisationId } });
