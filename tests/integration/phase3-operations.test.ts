@@ -6,6 +6,9 @@ import { registerOwner } from "@/modules/identity/service";
 import { createProject, getProject } from "@/modules/projects/service";
 import { createWorkflowDefinition, triggerWorkflowExecution } from "@/modules/workflows/service";
 import { membershipIdFor } from "../helpers/membership";
+import { createAsset, updateAsset } from "@/modules/assets/service";
+import { createKnowledgeArticle, createKnowledgeCategory, updateKnowledgeArticle } from "@/modules/knowledge/service";
+import { createServiceRequest, updateServiceRequest } from "@/modules/service-requests/service";
 
 vi.mock("@/workers/queue-client", () => ({
   enqueueSystemJob: vi.fn().mockResolvedValue({ id: "mock-job" }),
@@ -47,6 +50,26 @@ afterAll(async () => {
 });
 
 describe("Phase 3 tenant isolation", () => {
+  it("rejects foreign links on operations records and enforces write permissions", async () => {
+    const owner = await freshOrgOwner("OperationsOwner");
+    const outsider = await freshOrgOwner("OperationsOutsider");
+    const client = await prisma.client.create({ data: { organisationId: owner.organisationId, name: "Local client" } });
+    const foreign = await prisma.client.create({ data: { organisationId: outsider.organisationId, name: "Foreign client" } });
+    const category = await createKnowledgeCategory(outsider, { name: "Foreign category" });
+    const articleInput = { title: "Checklist", slug: "checklist", content: "Follow these steps", tags: [] };
+    const assetInput = { name: "Laptop", reference: "LAP-001", type: "Hardware" };
+    await expect(createKnowledgeArticle(owner, { ...articleInput, categoryId: category.id })).rejects.toThrow("Knowledge category not found");
+    await expect(createAsset(owner, { ...assetInput, clientId: foreign.id })).rejects.toThrow("Client not found");
+    await expect(createServiceRequest(owner, { title: "Setup", clientId: foreign.id })).rejects.toThrow("Client not found");
+    const article = await createKnowledgeArticle(owner, articleInput);
+    const asset = await createAsset(owner, assetInput);
+    const request = await createServiceRequest(owner, { title: "Setup", clientId: client.id });
+    await expect(updateKnowledgeArticle(owner, article.id, { categoryId: category.id })).rejects.toThrow("Knowledge category not found");
+    await expect(updateAsset(owner, asset.id, { assignedMembershipId: outsider.membershipId })).rejects.toThrow("Membership not found");
+    await expect(updateServiceRequest(owner, request.id, { clientId: foreign.id })).rejects.toThrow("Client not found");
+    await expect(updateAsset(outsider, asset.id, { status: "RETIRED" })).rejects.toThrow("Asset not found");
+    await expect(updateAsset({ ...owner, role: "READ_ONLY_AUDITOR" }, asset.id, { status: "RETIRED" })).rejects.toThrow();
+  });
   it("rejects reading a project from another organisation", async () => {
     const orgA = await freshOrgOwner("Phase3ProjA");
     const orgB = await freshOrgOwner("Phase3ProjB");

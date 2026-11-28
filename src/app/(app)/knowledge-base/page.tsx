@@ -1,42 +1,31 @@
-"use client";
+﻿import { Capability, roleHasCapability } from "@/core/permissions";
+import { requireActiveMembership } from "@/core/tenancy";
+import { OperationsWorkspace } from "@/components/operations/operations-workspace";
 
-import { useQuery } from "@tanstack/react-query";
-import { PageHeader } from "@/components/ui/page-header";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-
-interface ArticleRow {
-  id: string;
-  title: string;
-  status: string;
-  isClientVisible: boolean;
-  updatedAt: string;
-}
-
-export default function KnowledgeBasePage() {
-  const { data } = useQuery({
-    queryKey: ["knowledge-articles"],
-    queryFn: async (): Promise<{ items: ArticleRow[] }> => {
-      const res = await fetch("/api/v1/knowledge/articles?pageSize=50");
-      if (!res.ok) throw new Error("Could not load knowledge articles.");
-      return res.json();
-    },
-  });
+export default async function Page() {
+  const { organisationId, role } = await requireActiveMembership();
 
   return (
-    <div className="flex flex-col gap-6 p-6">
-      <PageHeader title="Knowledge Base" description="Publish internal and client-facing guidance with version history." />
-      <div className="grid gap-3">
-        {(data?.items ?? []).map((article) => (
-          <Card key={article.id}>
-            <CardHeader>
-              <CardTitle>{article.title}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              {article.status} • {article.isClientVisible ? "Client visible" : "Internal only"} • Updated {new Date(article.updatedAt).toLocaleDateString()}
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    </div>
+    <OperationsWorkspace
+      key={organisationId}
+      organisationId={organisationId}
+      title="Knowledge Base"
+      noun="article"
+      endpoint="/api/v1/knowledge/articles"
+      description="Browse and publish internal or client-facing articles."
+      canView={roleHasCapability(role, Capability.KNOWLEDGE_VIEW)}
+      canManage={roleHasCapability(role, Capability.KNOWLEDGE_MANAGE)}
+      statuses={["DRAFT","PUBLISHED","ARCHIVED"]}
+      columns={["title","slug"]}
+      fields={[
+        ["title","Title","required"],
+        ["slug","URL slug","required"],
+        ["content","Article content","textarea",true],
+        ["tags","Tags (comma separated)","tags"],
+        ["categoryId","Category","categories"],
+        ["reviewDueAt","Review due","date"],
+        ["isClientVisible","Visible in client portal when published","checkbox"],
+      ]}
+    />
   );
 }

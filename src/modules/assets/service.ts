@@ -57,8 +57,21 @@ export async function getAsset(acting: ActiveMembership, id: string) {
   return asset;
 }
 
+async function assertLinkedRecords(organisationId: string, input: Partial<CreateAssetInput>) {
+  if (input.clientId && !await prisma.client.findFirst({ where: { id: input.clientId, organisationId }, select: { id: true } })) {
+    throw new NotFoundError("Client not found.");
+  }
+  if (input.categoryId && !await prisma.assetCategory.findFirst({ where: { id: input.categoryId, organisationId }, select: { id: true } })) {
+    throw new NotFoundError("Asset category not found.");
+  }
+  if (input.assignedMembershipId && !await prisma.membership.findFirst({ where: { id: input.assignedMembershipId, organisationId }, select: { id: true } })) {
+    throw new NotFoundError("Membership not found.");
+  }
+}
+
 export async function createAsset(acting: ActiveMembership, input: CreateAssetInput) {
   requireCapability(acting, Capability.ASSET_MANAGE);
+  await assertLinkedRecords(acting.organisationId, input);
 
   const asset = await prisma.asset.create({ data: { organisationId: acting.organisationId, ...input } });
 
@@ -86,6 +99,7 @@ export async function createAsset(acting: ActiveMembership, input: CreateAssetIn
 export async function updateAsset(acting: ActiveMembership, id: string, input: UpdateAssetInput) {
   requireCapability(acting, Capability.ASSET_MANAGE);
   const existing = await assertAssetInOrg(acting.organisationId, id);
+  await assertLinkedRecords(acting.organisationId, input);
 
   const asset = await prisma.$transaction(async (tx) => {
     const updated = await tx.asset.update({ where: { id }, data: input });

@@ -1,42 +1,31 @@
-"use client";
+﻿import { Capability, roleHasCapability } from "@/core/permissions";
+import { requireActiveMembership } from "@/core/tenancy";
+import { OperationsWorkspace } from "@/components/operations/operations-workspace";
 
-import { useQuery } from "@tanstack/react-query";
-import { PageHeader } from "@/components/ui/page-header";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-
-interface Row {
-  id: string;
-  title: string;
-  status: string;
-  priority: string;
-  client: { name: string };
-}
-
-export default function ServiceRequestsPage() {
-  const { data } = useQuery({
-    queryKey: ["service-requests"],
-    queryFn: async (): Promise<{ items: Row[] }> => {
-      const res = await fetch("/api/v1/service-requests?pageSize=50");
-      if (!res.ok) throw new Error("Could not load service requests.");
-      return res.json();
-    },
-  });
+export default async function Page() {
+  const { organisationId, role } = await requireActiveMembership();
 
   return (
-    <div className="flex flex-col gap-6 p-6">
-      <PageHeader title="Service Requests" description="Track requests, approvals, ownership and SLA progress." />
-      <div className="grid gap-3">
-        {(data?.items ?? []).map((item) => (
-          <Card key={item.id}>
-            <CardHeader>
-              <CardTitle>{item.title}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              {item.status.replaceAll("_", " ")} • {item.priority} • {item.client?.name ?? "Unknown client"}
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    </div>
+    <OperationsWorkspace
+      key={organisationId}
+      organisationId={organisationId}
+      title="Service Requests"
+      noun="request"
+      endpoint="/api/v1/service-requests"
+      description="Track and fulfil client service requests."
+      canView={roleHasCapability(role, Capability.SERVICE_REQUEST_VIEW)}
+      canManage={roleHasCapability(role, Capability.SERVICE_REQUEST_MANAGE)}
+      statuses={["SUBMITTED","TRIAGED","AWAITING_APPROVAL","IN_PROGRESS","RESOLVED","CLOSED"]}
+      columns={["title","priority","client.name"]}
+      fields={[
+        ["title","Title","required"],
+        ["clientId","Client","clients",true],
+        ["description","Description","textarea"],
+        ["category","Category","text"],
+        ["priority","Priority","select",["MEDIUM","LOW","HIGH","URGENT"]],
+        ["urgency","Urgency","select",["MEDIUM","LOW","HIGH","CRITICAL"]],
+        ["slaDueAt","SLA due","datetime-local"],
+      ]}
+    />
   );
 }

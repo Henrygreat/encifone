@@ -61,8 +61,27 @@ export async function getServiceRequest(acting: ActiveMembership, id: string) {
   return request;
 }
 
+async function assertLinkedRecords(organisationId: string, input: Partial<CreateServiceRequestInput>) {
+  if (input.clientId && !await prisma.client.findFirst({ where: { id: input.clientId, organisationId }, select: { id: true } })) {
+    throw new NotFoundError("Client not found.");
+  }
+  if (input.projectId && !await prisma.project.findFirst({ where: { id: input.projectId, organisationId }, select: { id: true } })) {
+    throw new NotFoundError("Project not found.");
+  }
+  if (input.serviceItemId && !await prisma.serviceItem.findFirst({ where: { id: input.serviceItemId, organisationId }, select: { id: true } })) {
+    throw new NotFoundError("Service item not found.");
+  }
+  if (input.assignedMembershipId && !await prisma.membership.findFirst({ where: { id: input.assignedMembershipId, organisationId }, select: { id: true } })) {
+    throw new NotFoundError("Membership not found.");
+  }
+  if (input.assignedTeamId && !await prisma.team.findFirst({ where: { id: input.assignedTeamId, organisationId }, select: { id: true } })) {
+    throw new NotFoundError("Team not found.");
+  }
+}
+
 export async function createServiceRequest(acting: ActiveMembership, input: CreateServiceRequestInput) {
   requireCapability(acting, Capability.SERVICE_REQUEST_MANAGE);
+  await assertLinkedRecords(acting.organisationId, input);
 
   const request = await prisma.serviceRequest.create({
     data: {
@@ -97,6 +116,7 @@ export async function createServiceRequest(acting: ActiveMembership, input: Crea
 export async function updateServiceRequest(acting: ActiveMembership, id: string, input: UpdateServiceRequestInput) {
   requireCapability(acting, Capability.SERVICE_REQUEST_MANAGE);
   const existing = await assertServiceRequestInOrg(acting.organisationId, id);
+  await assertLinkedRecords(acting.organisationId, input);
 
   const request = await prisma.serviceRequest.update({
     where: { id },

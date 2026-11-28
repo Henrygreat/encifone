@@ -71,8 +71,15 @@ export async function listKnowledgeArticles(acting: ActiveMembership, query: Lis
   return { items, total, page: query.page, pageSize: query.pageSize, totalPages: Math.ceil(total / query.pageSize) || 1 };
 }
 
+async function assertLinkedRecords(organisationId: string, input: Partial<CreateArticleInput>) {
+  if (input.categoryId && !await prisma.knowledgeCategory.findFirst({ where: { id: input.categoryId, organisationId }, select: { id: true } })) {
+    throw new NotFoundError("Knowledge category not found.");
+  }
+}
+
 export async function createKnowledgeArticle(acting: ActiveMembership, input: CreateArticleInput) {
   requireCapability(acting, Capability.KNOWLEDGE_MANAGE);
+  await assertLinkedRecords(acting.organisationId, input);
 
   const article = await prisma.$transaction(async (tx) => {
     const created = await tx.knowledgeArticle.create({
@@ -118,6 +125,7 @@ export async function createKnowledgeArticle(acting: ActiveMembership, input: Cr
 export async function updateKnowledgeArticle(acting: ActiveMembership, id: string, input: UpdateArticleInput) {
   requireCapability(acting, Capability.KNOWLEDGE_MANAGE);
   const existing = await assertArticleInOrg(acting.organisationId, id);
+  await assertLinkedRecords(acting.organisationId, input);
 
   const article = await prisma.$transaction(async (tx) => {
     const updated = await tx.knowledgeArticle.update({

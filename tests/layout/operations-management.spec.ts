@@ -1,0 +1,48 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+
+test("operations modules provide working management even in an empty tenant", async ({ page }) => {
+  test.setTimeout(120_000);
+  const email = `operations-${randomUUID()}@test.clientos.invalid`;
+  const password = "Local-operations-test-pass1";
+  const organisationName = `Operations ${randomUUID().slice(0, 8)}`;
+  const registration = await page.request.post("/api/v1/auth/register", {
+    data: { email, password, name: "Operations reviewer", organisationName },
+  });
+  expect(registration.status()).toBe(201);
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: organisationName })).toBeVisible();
+  const client = await page.request.post("/api/v1/clients", { data: { name: "Operations client" } });
+  expect(client.status()).toBe(201);
+
+  const cases = [
+    { route: "/knowledge-base", noun: "article", caption: "Title", name: "Hardware checklist",
+      values: { "URL slug": "hardware-checklist", "Article content": "Inspect all equipment." }, status: "PUBLISHED" },
+    { route: "/assets", noun: "asset", caption: "Name", name: "Setup laptop",
+      values: { "Asset reference": "SET-001", "Asset type": "IT hardware" }, status: "MAINTENANCE" },
+    { route: "/service-requests", noun: "request", caption: "Title", name: "Equipment setup",
+      values: { Description: "Install the approved equipment." }, status: "TRIAGED" },
+  ];
+  for (const entry of cases) {
+    await page.goto(entry.route);
+    await page.getByRole("button", { name: `Create your first ${entry.noun}` }).click();
+    await page.getByLabel(entry.caption, { exact: true }).fill(entry.name);
+    for (const [caption, value] of Object.entries(entry.values)) {
+      if (value) await page.getByLabel(caption, { exact: true }).fill(value);
+    }
+    if (entry.noun === "request") await page.getByRole("combobox", { name: "Client", exact: true }).selectOption({ label: "Operations client" });
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("Record created.")).toBeVisible();
+    await page.getByRole("button", { name: `Edit ${entry.name}` }).click();
+    await page.getByRole("combobox", { name: "Status", exact: true }).first().selectOption(entry.status);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("Changes saved.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("listitem").filter({ hasText: entry.name })).toContainText(entry.status.toLowerCase());
+    await page.getByRole("button", { name: `View ${entry.name}` }).click();
+    await expect(page.getByRole("button", { name: "Close details" })).toBeVisible();
+  }
+});
