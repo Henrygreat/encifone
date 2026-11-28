@@ -20,4 +20,11 @@ Implementation commit `e3a8b62`.
 - Tests cover AND/OR behaviour, tenant isolation, duplicates and read-only users. All 134 Vitest tests passed, as did TypeScript, targeted lint and the Kora production build. Authenticated Chromium created an audience and verified both Growth pages in all three themes at sampled desktop, tablet and mobile widths. The migration applied to both local databases and Prisma reported no drift on the isolated database. A local dev restart loaded the updated Prisma Client after generation.
 - Static lists, audience editing and archive, broader segmentation rules, consent evidence, suppression, preference centres, imports and exports remain open.
 
-Milestones 6.3–6.10 are pending. Resume by completing audience management and designing channel-specific consent and suppression around CRM contacts. Keep marketing dispatch separate from transactional and shared inbox accounts. Activate remaining navigation items only after functional validation. Preserve the single Next.js Docker build and the release safeguards in the recovery runbook.
+## 6.3 Campaign authoring slice
+
+- `/growth/campaigns` lists tenant campaigns and supports audience selection, plain-text composition, sample first-name substitution, desktop/mobile previews, draft editing, review, approval, reopening, duplication and cancellation.
+- `20261128213000_growth_campaigns` adds `GrowthCampaign` with a composite tenant/audience foreign key. Status and draft changes use optimistic revision checks and transactional audit logs. `CRM_VIEW` gates reads, `CRM_MANAGE` gates authoring, and `ORG_UPDATE_SETTINGS` gates approval. The audience dropdown shows up to 100 alphabetically listed records.
+- Prisma generation, schema validation, isolated migration and drift checks, typecheck, targeted lint and all 134 Vitest tests passed. Tests cover cross-tenant lookup and audience assignment, stale revisions, approval permissions, duplication and cancellation. Browser validation remains pending.
+- Email Marketing remains upcoming. A visual block builder, templates, sender identities, tests, scheduling, provider dispatch, A/B testing and tracking remain open. Approval records a content decision. Marketing still requires channel-specific consent evidence, suppression and unsubscribe handling before dispatch. Keep marketing delivery separate from existing transactional and shared inbox accounts.
+
+Preserve the single Next.js Docker build and the recovery runbook safeguards.

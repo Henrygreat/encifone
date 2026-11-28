@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { registerOwner } from "@/modules/identity/service";
 import { getGrowthOverview } from "@/modules/growth/overview";
 import { createAudience, previewAudience } from "@/modules/growth/audiences";
+import { saveCampaign, getCampaign, changeCampaign, listCampaigns } from "@/modules/growth/campaigns";
 import { membershipIdFor } from "../helpers/membership";
 
 it("filters CRM acquisition by organisation, source and cohort without exposing restricted data", async () => {
@@ -48,6 +49,21 @@ it("filters CRM acquisition by organisation, source and cohort without exposing 
     await expect(previewAudience(foreign, audienceId, 1)).rejects.toThrow(/not found/i);
     await expect(createAudience({ ...acting, role: "READ_ONLY_AUDITOR" }, input)).rejects.toThrow(/permission/i);
     await expect(createAudience(acting, input)).rejects.toHaveProperty("issues");
+
+    const draft = { name: "Autumn update", audienceId, subject: "Update", previewText: "", body: "Hello {{first_name}}" };
+    await expect(saveCampaign(foreign, draft)).rejects.toHaveProperty("issues");
+    const campaign = await saveCampaign(acting, draft);
+    await expect(getCampaign(foreign, campaign)).rejects.toThrow(/not found/i);
+    expect(await listCampaigns(foreign, 1)).toEqual([]);
+    await changeCampaign(acting, campaign, 0, "submit");
+    await expect(changeCampaign({ ...acting, role: "SALES_MANAGER" }, campaign, 1, "approve")).rejects.toThrow(/permission/i);
+    await expect(changeCampaign(acting, campaign, 0, "approve")).rejects.toHaveProperty("issues");
+    await changeCampaign(acting, campaign, 1, "approve");
+    await expect(saveCampaign(acting, { ...draft, subject: "Changed" }, { id: campaign, revision: 2 })).rejects.toHaveProperty("issues");
+    const copy = await changeCampaign(acting, campaign, 2, "duplicate");
+    await expect(getCampaign(acting, copy)).resolves.toMatchObject({ status: "DRAFT", name: "Autumn update (copy)" });
+    await changeCampaign(acting, campaign, 2, "cancel");
+    await expect(getCampaign(acting, campaign)).resolves.toMatchObject({ status: "CANCELLED" });
   } finally {
     for (const owner of [acting, foreign]) {
       await prisma.auditLog.deleteMany({ where: { organisationId: owner.organisationId } });

@@ -93,7 +93,7 @@ export const NAV_GROUPS: NavGroup[] = [
     module: "crm",
     items: [
       { label: "Growth Overview", href: "/growth", icon: BarChart3 },
-      { label: "Campaigns", icon: Megaphone },
+      { label: "Campaigns", href: "/growth/campaigns", icon: Megaphone },
       { label: "Audiences", href: "/growth/audiences", icon: UsersRound },
       { label: "Email Marketing", icon: Inbox },
       { label: "Forms & Landing Pages", icon: LayoutTemplate },

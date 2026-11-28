@@ -75,6 +75,7 @@ model User {
 
 model Organisation {
   growthAudiences GrowthAudience[]
+  growthCampaigns GrowthCampaign[]
   inboxConversations InboxConversation[]
   chatWidgets ChatWidget[]
   inboxMailboxes InboxMailbox[]
@@ -542,9 +543,37 @@ model GrowthAudience {
   definition     Json
   createdAt      DateTime     @default(now())
   organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  campaigns      GrowthCampaign[]
 
+  @@unique([organisationId, id])
   @@unique([organisationId, name])
   @@index([organisationId, createdAt, id])
+}
+
+enum GrowthCampaignStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  CANCELLED
+}
+
+model GrowthCampaign {
+  id             String               @id @default(cuid())
+  organisationId String
+  audienceId     String
+  name           String
+  subject        String
+  previewText    String
+  body           String
+  status         GrowthCampaignStatus @default(DRAFT)
+  revision       Int                  @default(0)
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  organisation   Organisation         @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  audience       GrowthAudience       @relation(fields: [organisationId, audienceId], references: [organisationId, id], onDelete: NoAction)
+
+  @@index([organisationId, createdAt, id])
+  @@index([organisationId, audienceId])
 }
 
 model Contact {
