@@ -5,6 +5,7 @@ import { registerOwner } from "@/modules/identity/service";
 import { getGrowthOverview } from "@/modules/growth/overview";
 import { createAudience, previewAudience } from "@/modules/growth/audiences";
 import { saveCampaign, getCampaign, changeCampaign, listCampaigns } from "@/modules/growth/campaigns";
+import { createGrowthForm, listGrowthForms, getPublishedForm, publishGrowthForm, recordEnquiry } from "@/modules/growth/forms";
 import { membershipIdFor } from "../helpers/membership";
 
 it("filters CRM acquisition by organisation, source and cohort without exposing restricted data", async () => {
@@ -64,6 +65,25 @@ it("filters CRM acquisition by organisation, source and cohort without exposing 
     await expect(getCampaign(acting, copy)).resolves.toMatchObject({ status: "DRAFT", name: "Autumn update (copy)" });
     await changeCampaign(acting, campaign, 2, "cancel");
     await expect(getCampaign(acting, campaign)).resolves.toMatchObject({ status: "CANCELLED" });
+
+    const formId = await createGrowthForm(acting, { title: "Request a quote", description: "Tell us about your enquiry.", collectCompany: true, collectPhone: false });
+    const [{ publicKey }] = await listGrowthForms(acting, 1);
+    await expect(getPublishedForm(publicKey)).resolves.toBeNull();
+    const submit = { requestKey: randomUUID(), firstName: "Enquirer", lastName: "", email: "person@example.test",
+      company: "Example", phone: "Ignored", message: "I would like a quote" };
+    await expect(recordEnquiry(publicKey, submit)).rejects.toThrow(/not found/i);
+    await publishGrowthForm(foreign, formId, true);
+    await expect(getPublishedForm(publicKey)).resolves.toBeNull();
+    await expect(publishGrowthForm({ ...acting, role: "SALES_MANAGER" }, formId, true)).rejects.toThrow(/permission/i);
+    await publishGrowthForm(acting, formId, true);
+    await expect(getPublishedForm(publicKey)).resolves.toEqual({ title: "Request a quote", description: "Tell us about your enquiry.", collectCompany: true, collectPhone: false });
+    await Promise.all([recordEnquiry(publicKey, submit), recordEnquiry(publicKey, submit)]);
+    const captured = await prisma.lead.findMany({ where: { source: "Website form", email: submit.email } });
+    expect(captured).toHaveLength(1);
+    expect(captured[0]).toMatchObject({ organisationId: acting.organisationId, companyName: "Example", phone: null });
+    await expect(listGrowthForms(foreign, 1)).resolves.toEqual([]);
+    await publishGrowthForm(acting, formId, false);
+    await expect(recordEnquiry(publicKey, { ...submit, requestKey: randomUUID() })).rejects.toThrow(/not found/i);
   } finally {
     for (const owner of [acting, foreign]) {
       await prisma.auditLog.deleteMany({ where: { organisationId: owner.organisationId } });

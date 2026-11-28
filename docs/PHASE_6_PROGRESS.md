@@ -28,3 +28,11 @@ Implementation commit `e3a8b62`.
 - Email Marketing remains upcoming. A visual block builder, templates, sender identities, tests, scheduling, provider dispatch, A/B testing and tracking remain open. Approval records a content decision. Marketing still requires channel-specific consent evidence, suppression and unsubscribe handling before dispatch. Keep marketing delivery separate from existing transactional and shared inbox accounts.
 
 Preserve the single Next.js Docker build and the recovery runbook safeguards.
+
+## 6.4 Lead capture slice
+
+- `/growth/forms` supports creating enquiry forms with optional company and phone fields, publishing and unpublishing, copying iframe markup, and viewing submission counts. `/capture/[key]` serves published forms by opaque UUID.
+- `20261128221000_growth_forms` adds form and submission records. Submission, CRM lead creation with existing scoring, and audit logging run in one transaction. A unique form/request key prevents replay. Public posting uses input limits, a honeypot and fail-closed Redis rate limiting. Configure the reverse proxy to supply the client IP header reliably.
+- `CRM_VIEW` gates form listing, `CRM_MANAGE` gates authoring, and `ORG_UPDATE_SETTINGS` gates publishing. Submissions never set a CRM marketing consent flag.
+- Schema validation, client generation, isolated migration, no-drift check, typecheck, targeted lint and all 134 Vitest tests passed. Tests cover publish permissions, foreign forms, replay and CRM mapping. Rendering, cross-origin embedding and public browser submission remain pending.
+- Landing pages remain upcoming. Conditional steps, arbitrary field mapping, CRM contact conversion, consent, verified installs, notifications and conversion rates remain open.

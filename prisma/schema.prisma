@@ -76,6 +76,7 @@ model User {
 model Organisation {
   growthAudiences GrowthAudience[]
   growthCampaigns GrowthCampaign[]
+  growthForms GrowthForm[]
   inboxConversations InboxConversation[]
   chatWidgets ChatWidget[]
   inboxMailboxes InboxMailbox[]
@@ -576,6 +577,35 @@ model GrowthCampaign {
   @@index([organisationId, audienceId])
 }
 
+model GrowthForm {
+  id             String  @id @default(cuid())
+  organisationId String
+  publicKey      String  @unique @default(uuid())
+  title          String
+  description    String
+  collectCompany Boolean @default(false)
+  collectPhone   Boolean @default(false)
+  published      Boolean @default(false)
+  createdAt      DateTime @default(now())
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  submissions    GrowthFormSubmission[]
+
+  @@index([organisationId, createdAt, id])
+}
+
+model GrowthFormSubmission {
+  id          String   @id @default(cuid())
+  formId      String
+  requestKey  String
+  leadId      String?  @unique
+  createdAt   DateTime @default(now())
+  form        GrowthForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+  lead        Lead?      @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  @@unique([formId, requestKey])
+  @@index([formId, createdAt, id])
+}
+
 model Contact {
   id                        String        @id @default(cuid())
   organisationId            String
@@ -619,6 +649,7 @@ model Contact {
 }
 
 model Lead {
+  growthFormSubmission GrowthFormSubmission?
   id                  String       @id @default(cuid())
   organisationId      String
   firstName           String?
