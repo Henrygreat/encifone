@@ -2,7 +2,7 @@
 
 The owner brief calls this track Phase 6. The master roadmap lists Helpdesk and Universal Inbox as indicative Phase 6 and Marketing & Lead Gen as indicative Phase 13. This track brings Growth forward. It does not supersede the Inbox, Helpdesk, workflow or client success acceptance criteria.
 
-The baseline has a tenant-scoped CRM with lead status, source, tags and score, linked sales and client records, finance ledgers, an opt-in AI gateway, workflow execution, a Redis worker, audit logging and an integration centre. Resend shared inboxes, Twilio SMS and website chat are present. WhatsApp is unavailable. The existing public home page is a landing shell. It has no tenant-managed forms, campaign delivery, marketing consent or attribution. CRM qualification is a single state and cannot be split into MQL and SQL from historical records.
+The baseline has a tenant-scoped CRM with lead status, source, tags and score, linked sales and client records, finance ledgers, an opt-in AI gateway, workflow execution, a Redis worker, audit logging and an integration centre. Resend shared inboxes, Twilio SMS and website chat are present. WhatsApp is unavailable. The existing public home page is a landing shell. Tenant-managed forms, campaign delivery and attribution remain open. The generic CRM marketing-consent flag does not record channel-specific consent evidence. Campaign design should reuse existing contact CSV import, export, tagging and duplicate-detection services. CRM qualification is a single state and cannot be split into MQL and SQL from historical records.
 
 ## Implementation sequence
 

@@ -13,9 +13,11 @@ Branch `feature/phase-6-marketing-growth` starts at fetched `master` `401344a`. 
 
 ## 6.2 Dynamic audience slice
 
+Implementation commit `e3a8b62`.
+
 - Route `/growth/audiences` supports creating, listing and previewing tenant-owned dynamic segments. It applies up to four AND/OR rules to existing contact tags, CRM status, language and lead source. The preview paginates contacts and excludes deleted records. No contact record is copied. No communication can be dispatched from the route.
 - Migration `20261128201000_growth_audiences` adds `GrowthAudience`, indexed and uniquely named per organisation. Existing records and migration files are unchanged. The existing `CRM_VIEW` capability gates listing and preview, and `CRM_MANAGE` gates the server action. Creation and audit logging run in one transaction. There are no public APIs, provider credentials or environment variables.
-- Tests cover AND/OR behaviour, tenant isolation, duplicates and read-only users. The migration applied to both local databases and Prisma reported no drift on the isolated database. A local dev restart loaded the updated Prisma Client after generation.
+- Tests cover AND/OR behaviour, tenant isolation, duplicates and read-only users. All 134 Vitest tests passed, as did TypeScript, targeted lint and the Kora production build. Authenticated Chromium created an audience and verified both Growth pages in all three themes at sampled desktop, tablet and mobile widths. The migration applied to both local databases and Prisma reported no drift on the isolated database. A local dev restart loaded the updated Prisma Client after generation.
 - Static lists, audience editing and archive, broader segmentation rules, consent evidence, suppression, preference centres, imports and exports remain open.
 
 Milestones 6.3–6.10 are pending. Resume by completing audience management and designing channel-specific consent and suppression around CRM contacts. Keep marketing dispatch separate from transactional and shared inbox accounts. Activate remaining navigation items only after functional validation. Preserve the single Next.js Docker build and the release safeguards in the recovery runbook.
