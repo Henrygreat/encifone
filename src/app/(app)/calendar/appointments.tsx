@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useHydrated } from "@/lib/use-hydrated";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,8 +14,19 @@ type Entry = Appointments["items"][number];
 const localDate = (value: Date) => new Date(+value - value.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 const modes = ["Day", "Week", "Month", "Agenda"] as const;
 type Mode = (typeof modes)[number];
+type CalendarProps = { conversationId?: string; scope: string; canManage: boolean };
 
-export function AppointmentCalendar({ conversationId, scope, canManage }: { conversationId?: string; scope: string; canManage: boolean }) {
+export function AppointmentCalendar(props: CalendarProps) {
+  const hydrated = useHydrated();
+  return <Card>
+    <CardHeader><CardTitle>Appointments</CardTitle></CardHeader>
+    <CardContent className="space-y-4">
+      {hydrated ? <LocalAppointments {...props} /> : <p role="status">Loading appointments…</p>}
+    </CardContent>
+  </Card>;
+}
+
+function LocalAppointments({ conversationId, scope, canManage }: CalendarProps) {
   const [mode, setMode] = useState<Mode>("Agenda");
   const [anchor, setAnchor] = useState(() => localDate(new Date()).slice(0, 10));
   const [edit, setEdit] = useState<Entry | null>(null);
@@ -70,9 +82,7 @@ export function AppointmentCalendar({ conversationId, scope, canManage }: { conv
     groups.set(day, [...(groups.get(day) ?? []), item]);
   }
   const control = "w-full rounded-md border bg-background p-2";
-  return <Card>
-    <CardHeader><CardTitle>Appointments</CardTitle></CardHeader>
-    <CardContent className="space-y-4">
+  return <>
       <div className="flex flex-wrap items-end gap-2">
         {modes.map((item) => <Button key={item} aria-pressed={mode === item} variant={mode === item ? "default" : "outline"} onClick={() => setMode(item)}>{item}</Button>)}
         <Label className="grid gap-1">Calendar date<Input type="date" value={anchor} onChange={(event) => { if (event.target.value) setAnchor(event.target.value); }} /></Label>
@@ -115,6 +125,5 @@ export function AppointmentCalendar({ conversationId, scope, canManage }: { conv
           </div>)}
         </section>)}
       </div>
-    </CardContent>
-  </Card>;
+  </>;
 }

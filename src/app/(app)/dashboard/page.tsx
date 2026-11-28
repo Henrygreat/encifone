@@ -9,8 +9,7 @@ import { formatMoneyMinor } from "@/lib/money";
 import { getDashboardSummary } from "@/modules/dashboard/service";
 import { getActionCentreItems, type ActionCentreSeverity } from "@/modules/intelligence/action-centre";
 import { getSalesVelocityMetrics } from "@/modules/sales/analytics";
-import { getAIConfig, getAIOperationalState } from "@/modules/ai/service";
-import { isAIConfigured } from "@/lib/ai-gateway";
+import { getAIOperationalState } from "@/modules/ai/service";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BentoCard, BentoEmptyState, BentoGrid } from "@/components/bento/bento-grid";
@@ -63,7 +62,8 @@ export default async function DashboardPage() {
   const acting = await requireActiveMembership();
   const finance = roleHasCapability(acting.role, Capability.FINANCE_VIEW) ? await getFinancialMetrics(acting) : null;
 
-  const [session, organisation, memberCount, summary, actionCentreItems, velocity, aiConfig, aiEnabled, aiStatus] =
+  const canViewAI = roleHasCapability(acting.role, Capability.ORG_VIEW_MEMBERS);
+  const [session, organisation, memberCount, summary, actionCentreItems, velocity, aiStatus] =
     await Promise.all([
       getServerAuthSession(),
       prisma.organisation.findUniqueOrThrow({ where: { id: acting.organisationId } }),
@@ -71,9 +71,9 @@ export default async function DashboardPage() {
       getDashboardSummary(acting),
       getActionCentreItems(acting),
       getSalesVelocityMetrics(acting),
-      getAIConfig(acting),
-      isAIConfigured(acting.organisationId),
-      getAIOperationalState(acting),
+      canViewAI ? getAIOperationalState(acting) : {
+        state: "not-configured" as const, label: "AI status unavailable", configured: false, provider: null,
+      },
     ]);
 
   const stageDurationsWithDeals = velocity.stageDurations.filter((s) => s.segmentCount > 0);
@@ -373,15 +373,15 @@ export default async function DashboardPage() {
         </BentoCard>
 
         {/* Row 7 */}
-        {aiEnabled ? (
+        {aiStatus.configured ? (
           <BentoCard colSpan={12} accentModule="intelligence" className="min-h-[170px]" data-testid="ai-insights-card">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-foreground">AI insights</span>
               <Badge variant="default">Enabled</Badge>
             </div>
             <AIInsightCard
-              configured={aiEnabled}
-              provider={aiConfig.provider}
+              configured={aiStatus.configured}
+              provider={aiStatus.provider}
               state={aiStatus.state}
               stateLabel={aiStatus.label}
             />
@@ -390,9 +390,9 @@ export default async function DashboardPage() {
           <BentoCard colSpan={12} accentModule="intelligence" className="py-4" data-testid="ai-insights-card">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-sm font-medium text-foreground">Activate AI insights</p>
+                <p className="text-sm font-medium text-foreground">{aiStatus.state === "error" ? "AI insights unavailable" : "Activate AI insights"}</p>
                 <p className="text-sm text-muted-foreground">
-                  Connect your preferred provider to unlock lead qualification, deal risk, and client summaries.
+                  {aiStatus.state === "error" ? aiStatus.label : "Connect your preferred provider to unlock lead qualification, deal risk, and client summaries."}
                 </p>
               </div>
               <Button asChild size="sm">

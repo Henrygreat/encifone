@@ -2,7 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { writeAuditLog } from "@/core/audit";
 import { Capability, ForbiddenError, roleHasCapability } from "@/core/permissions";
 import type { ActiveMembership } from "@/core/tenancy";
-import { encryptSecret } from "@/lib/crypto";
+import { encryptSecret, SecretDecryptionError } from "@/lib/crypto";
+import { isAIConfigured } from "@/lib/ai-gateway";
 import type { ListAIUsageQuery, UpdateAIConfigInput } from "./schemas";
 import type { IntelligenceCoreState } from "@/components/three/ai-orb";
 
@@ -100,17 +101,28 @@ export async function listAIUsage(acting: ActiveMembership, query: ListAIUsageQu
 export async function getAIOperationalState(acting: ActiveMembership): Promise<{
   state: IntelligenceCoreState;
   label: string;
+  provider: Awaited<ReturnType<typeof getAIConfig>>["provider"];
+  configured: boolean;
 }> {
-  requireCapability(acting, Capability.ORG_VIEW_MEMBERS);
-
   const config = await getAIConfig(acting);
-  if (!config.enabled || !config.provider || !config.hasApiKey) {
-    return { state: "not-configured", label: "Not configured" };
+  const provider = config.provider;
+  const unavailable = { provider, configured: false };
+  if (!config.enabled || !provider) {
+    return { ...unavailable, state: "not-configured", label: "Not configured" };
   }
 
-  if (config.provider !== "ANTHROPIC") {
-    return { state: "error", label: "Configured provider is not yet available" };
+  if (provider !== "ANTHROPIC") {
+    return { ...unavailable, state: "error", label: "Configured provider is not yet available" };
   }
+  try {
+    if (!await isAIConfigured(acting.organisationId)) {
+      return { ...unavailable, state: "not-configured", label: "Not configured" };
+    }
+  } catch (error) {
+    if (!(error instanceof SecretDecryptionError)) throw error;
+    return { ...unavailable, state: "error", label: "Reconnect the AI provider to restore access" };
+  }
+  const available = { provider, configured: true };
 
   const recent = await prisma.aIUsageLog.findMany({
     where: { organisationId: acting.organisationId },
@@ -119,22 +131,22 @@ export async function getAIOperationalState(acting: ActiveMembership): Promise<{
   });
 
   if (recent.length === 0) {
-    return { state: "ready", label: "Ready" };
+    return { ...available, state: "ready", label: "Ready" };
   }
 
   const latest = recent[0];
   const veryRecent = Date.now() - latest.createdAt.getTime() <= 20_000;
   if (veryRecent && latest.succeeded) {
-    return { state: "processing", label: "Processing recent AI workload" };
+    return { ...available, state: "processing", label: "Processing recent AI workload" };
   }
 
   const failureCount = recent.filter((entry) => !entry.succeeded).length;
   if (failureCount === recent.length) {
-    return { state: "error", label: "Recent AI calls are failing" };
+    return { ...available, state: "error", label: "Recent AI calls are failing" };
   }
   if (failureCount > 0) {
-    return { state: "degraded", label: "Intermittent AI errors detected" };
+    return { ...available, state: "degraded", label: "Intermittent AI errors detected" };
   }
 
-  return { state: "ready", label: "Ready" };
+  return { ...available, state: "ready", label: "Ready" };
 }

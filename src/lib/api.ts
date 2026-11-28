@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import type { ZodSchema } from "zod";
 import { ForbiddenError } from "@/core/permissions";
 import { NoActiveOrganisationError, UnauthenticatedError } from "@/core/tenancy";
@@ -29,6 +30,10 @@ export function parseQuery<T>(request: Request, schema: ZodSchema<T>): T {
 
 /** Maps known domain errors to the right HTTP status instead of a blanket 500. */
 export function errorResponse(error: unknown): NextResponse {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2021", "P2022"].includes(error.code)) {
+    console.error("[api] Database schema is incompatible with this release.", { code: error.code });
+    return NextResponse.json({ error: "The database is temporarily unavailable." }, { status: 503 });
+  }
   if (error instanceof ValidationError) {
     return NextResponse.json({ error: error.message, issues: error.issues }, { status: 400 });
   }

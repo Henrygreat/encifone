@@ -16,6 +16,6 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     <PageHeader title="Calendar" description="View appointments and upcoming task due dates." />
     {roleHasCapability(acting.role, Capability.INBOX_VIEW) &&
       <AppointmentCalendar scope={acting.organisationId} conversationId={linked?.id} canManage={canManage} />}
-    <TaskDueDates />
+    <TaskDueDates scope={acting.organisationId} />
   </div>;
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import Script from "next/script";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Providers } from "@/components/providers";
 import { branding } from "@/config/branding";
@@ -34,28 +35,23 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(() => {
-              try {
-                const nextKey = 'encifone-theme';
-                const legacyKey = 'theme';
-                const current = localStorage.getItem(nextKey);
-                if (!current) {
-                  const legacy = localStorage.getItem(legacyKey);
-                  if (legacy === 'dark') localStorage.setItem(nextKey, 'professional-dark');
-                  else if (legacy === 'light') localStorage.setItem(nextKey, 'professional-light');
-                  else if (legacy === 'aurora' || legacy === 'professional-dark' || legacy === 'professional-light') {
-                    localStorage.setItem(nextKey, legacy);
-                  }
-                }
-              } catch {}
-            })();`,
-          }}
-        />
-      </head>
       <body className="min-h-full flex flex-col">
+        <Script id="migrate-legacy-theme" strategy="beforeInteractive">
+          {`(() => {
+            try {
+              const key = 'encifone-theme';
+              if (localStorage.getItem(key)) return;
+              const legacy = localStorage.getItem('theme');
+              const theme = legacy === 'dark' ? 'professional-dark' :
+                legacy === 'light' ? 'professional-light' : legacy;
+              const themes = ['aurora', 'professional-dark', 'professional-light'];
+              if (!themes.includes(theme)) return;
+              localStorage.setItem(key, theme);
+              document.documentElement.classList.remove(...themes);
+              document.documentElement.classList.add(theme);
+            } catch {}
+          })();`}
+        </Script>
         <Providers>{children}</Providers>
       </body>
     </html>

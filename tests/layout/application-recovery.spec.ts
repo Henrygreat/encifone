@@ -1,0 +1,65 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+
+test.use({ timezoneId: "Pacific/Auckland" });
+
+test("an authenticated user can switch workspaces and load core modules without runtime errors", async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(`${page.url()} ${error.message.split("\n")[0]}`));
+  page.on("console", (message) => {
+    const text = message.text();
+    if (message.type() === "error" && /script tag|hydration|Prisma|server component/i.test(text)) {
+      errors.push(`${page.url()} ${text.split("\n")[0]}`);
+    }
+  });
+  await page.goto("/login");
+  await page.evaluate(() => {
+    localStorage.removeItem("encifone-theme");
+    localStorage.setItem("theme", "light");
+  });
+  await page.reload();
+  await expect(page.locator("html")).toHaveClass(/professional-light/);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("encifone-theme"))).toBe("professional-light");
+
+  const id = randomUUID();
+  const email = `recovery-${id}@test.clientos.invalid`;
+  const password = "Local-recovery-test-pass1";
+  const workspace = `Recovery ${id.slice(0, 8)}`;
+  expect((await page.request.post("/api/v1/auth/register", { data: {
+    name: "Recovery reviewer", email, password, organisationName: workspace,
+  } })).status()).toBe(201);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: workspace })).toBeVisible();
+  await expect(page.getByText("Monthly recurring revenue", { exact: false })).toBeVisible();
+
+  const second = `${workspace} second`;
+  const create = await page.request.post("/api/v1/organisations", { data: { name: second } });
+  expect(create.ok()).toBe(true);
+  await page.reload();
+  await page.getByRole("button", { name: workspace, exact: true }).click();
+  await page.getByRole("menuitem", { name: second }).click();
+  await expect(page.getByRole("heading", { name: second })).toBeVisible();
+
+  for (const [name, theme] of [
+    ["Aurora", "aurora"], ["Professional Dark", "professional-dark"], ["Professional Light", "professional-light"],
+  ]) {
+    await page.getByRole("button", { name: "Change theme" }).click();
+    await page.getByRole("menuitem", { name: new RegExp(name) }).click();
+    await expect(page.locator("html")).toHaveClass(new RegExp(theme));
+  }
+
+  for (const [path, name] of [
+    ["/contacts", "Contacts"], ["/deals", "Pipeline"], ["/projects", "Projects"], ["/tasks", "Tasks"],
+    ["/invoices", "Invoices"], ["/inbox", "Universal Inbox"], ["/calendar", "Calendar"],
+    ["/communications", "Communication Centre"], ["/communications/manage/website-chat", "Website Chat"],
+  ]) {
+    const response = await page.goto(path);
+    expect(response?.ok(), path).toBe(true);
+    await expect(page.getByRole("heading", { name: new RegExp(name, "i") }).first(), path).toBeVisible();
+    if (path === "/calendar") await expect(page.getByText("Times shown in Pacific/Auckland.")).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});

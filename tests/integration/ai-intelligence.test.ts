@@ -16,7 +16,7 @@ vi.mock("@/lib/ai-gateway/anthropic-adapter", () => ({
 import { prisma } from "@/lib/prisma";
 import type { ActiveMembership } from "@/core/tenancy";
 import { registerOwner } from "@/modules/identity/service";
-import { getAIConfig, updateAIConfig, listAIUsage } from "@/modules/ai/service";
+import { getAIConfig, getAIOperationalState, updateAIConfig, listAIUsage } from "@/modules/ai/service";
 import { completeForOrganisation } from "@/lib/ai-gateway";
 import {
   getClientSummary,
@@ -95,6 +95,16 @@ describe("AI organisation config — secure credential storage and tenant isolat
 });
 
 describe("completeForOrganisation — graceful fallback and usage logging", () => {
+  it("reports an unreadable organisation AI key without failing dashboard readiness or calling the provider", async () => {
+    const acting = await freshOrg("ai-unreadable");
+    await prisma.aIOrganisationConfig.create({
+      data: { organisationId: acting.organisationId, provider: "ANTHROPIC", enabled: true, encryptedApiKey: "invalid-ciphertext" },
+    });
+    await expect(getAIOperationalState(acting)).resolves.toMatchObject({ state: "error", configured: false });
+    expect(mockComplete).not.toHaveBeenCalled();
+    await updateAIConfig(acting, { apiKey: "local-fixture-key" });
+    await expect(getAIOperationalState(acting)).resolves.toMatchObject({ state: "ready", configured: true });
+  });
   it("returns null and logs nothing when AI is not enabled for the org (the default)", async () => {
     const acting = await freshOrg("ai-disabled");
     const result = await completeForOrganisation(acting.organisationId, "test_feature", { system: "sys", prompt: "hi" });

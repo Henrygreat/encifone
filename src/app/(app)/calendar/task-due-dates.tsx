@@ -10,9 +10,9 @@ interface TaskRow {
   status: string;
 }
 
-export function TaskDueDates() {
+export function TaskDueDates({ scope }: { scope: string }) {
   const { data } = useQuery({
-    queryKey: ["calendar-tasks"],
+    queryKey: ["calendar-tasks", scope],
     queryFn: async (): Promise<{ items: TaskRow[] }> => {
       const res = await fetch("/api/v1/tasks?pageSize=100");
       if (!res.ok) throw new Error("Could not load calendar tasks.");

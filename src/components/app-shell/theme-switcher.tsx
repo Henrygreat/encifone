@@ -1,6 +1,7 @@
 "use client";
 
 import { useTheme } from "next-themes";
+import { useHydrated } from "@/lib/use-hydrated";
 import { Sparkles, Moon, Sun, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,11 +47,9 @@ export function ThemeSwitcher() {
     if (value === "light") return "professional-light";
     return value;
   };
-  // next-themes itself returns `theme: undefined` on the server and on
-  // first client render before it reads localStorage — using that
-  // directly (rather than a separate mounted-state effect) avoids both
-  // the hydration mismatch and a synchronous setState-in-effect.
-  const mounted = theme !== undefined;
+  // next-themes can read a saved value on the first client render.
+  // Match the server's neutral icon until this component hydrates.
+  const mounted = useHydrated();
   const normalizedTheme = normalizeTheme(theme);
   const current = THEME_OPTIONS.find((o) => o.value === normalizedTheme) ?? THEME_OPTIONS[0];
   const CurrentIcon = current.icon;
