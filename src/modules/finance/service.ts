@@ -766,6 +766,22 @@ export async function createInvoice(
         clientId = request.clientId;
       }
 
+      if (input.timeEntryId || input.serviceRequestId) {
+        const [sourceClient, sourceProject] = await Promise.all([
+          clientId && tx.client.findFirst({
+            where: { id: clientId, organisationId: acting.organisationId, deletedAt: null },
+            select: { id: true },
+          }),
+          projectId && tx.project.findFirst({
+            where: { id: projectId, organisationId: acting.organisationId },
+            select: { id: true },
+          }),
+        ]);
+        if (!sourceClient || (projectId && !sourceProject)) {
+          throw new ValidationError(["The work source must link to a client and project in this organisation."]);
+        }
+      }
+
       const created = await tx.invoice.create({
         data: {
           organisationId: acting.organisationId,

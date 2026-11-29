@@ -121,6 +121,16 @@ describe("Phase 4 finance", () => {
     expect(invoice.lines[0]).toMatchObject({ serviceItemId: service.id, unitPriceMinor: 101 });
   });
 
+  it("rejects a legacy resolved request linked to a client in another organisation", async () => {
+    const client = await prisma.client.create({ data: { organisationId: other.organisationId, name: "Foreign client" } });
+    const request = await prisma.serviceRequest.create({
+      data: { organisationId: staff.organisationId, clientId: client.id, title: "Legacy work", status: "RESOLVED", resolvedAt: new Date() },
+    });
+    await expect(createInvoice(staff, { creationKey: randomUUID(), serviceRequestId: request.id, paymentTermsDays: 30, lines: [line] }))
+      .rejects.toMatchObject({ issues: ["The work source must link to a client and project in this organisation."] });
+    await expect(prisma.invoice.count({ where: { serviceRequestId: request.id } })).resolves.toBe(0);
+  });
+
   it("generates one recurring draft per due date and excludes foreign currencies from base-currency MRR", async () => {
     const startDate = new Date(Date.now() - 1000);
     const subscription = { title: "Maintenance", startDate, billingInterval: "MONTHLY", intervalCount: 2, amountMinor: 5000 } as const;
