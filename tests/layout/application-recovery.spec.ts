@@ -51,15 +51,39 @@ test("an authenticated user can switch workspaces and load core modules without 
   const renamed = `${second} renamed`;
   await page.getByLabel("Organisation name").fill(renamed);
   await page.getByLabel("Timezone", { exact: true }).fill("Pacific/Auckland");
+  await page.getByLabel("Company registration number").fill("012345678");
+  await page.getByLabel("Business address").fill("10 Test Street\nAuckland");
   await page.getByRole("button", { name: "Save organisation profile" }).click();
   await expect(page.getByText("Organisation profile saved.")).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Organisation name")).toHaveValue(renamed);
   await expect(page.getByLabel("Timezone", { exact: true })).toHaveValue("Pacific/Auckland");
+  await expect(page.getByLabel("Company registration number")).toHaveValue("012345678");
+  await expect(page.getByLabel("Business address")).toHaveValue("10 Test Street\nAuckland");
   await page.getByRole("button", { name: renamed, exact: true }).click();
   await page.getByRole("menuitem", { name: workspace, exact: true }).click();
   await expect(page.getByLabel("Organisation name")).toHaveValue(workspace);
   expect(await (await page.request.get(profileUrl)).json()).toMatchObject({ name: workspace, timezone: "Europe/London" });
+
+  await page.goto("/team");
+  await page.getByLabel("Department name").fill("Operations");
+  await page.getByRole("button", { name: "Create department" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: /^Operations$/ })).toBeVisible();
+  await page.getByLabel("Team name").fill("Delivery");
+  await page.getByLabel("Department", { exact: true }).selectOption({ label: "Operations" });
+  await page.getByRole("button", { name: "Create team" }).click();
+  await page.getByLabel("Member for Delivery").selectOption({ label: "Recovery reviewer" });
+  await page.getByRole("button", { name: "Assign member" }).click();
+  await expect(page.getByLabel("Member for Delivery")).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator("section").filter({ has: page.getByRole("heading", { name: "Delivery" }) })
+    .getByText("Recovery reviewer", { exact: true })).toBeVisible();
+  await page.getByText("Edit staff profile", { exact: true }).click();
+  await page.getByLabel("Classification").selectOption("CONTRACTOR");
+  await page.getByLabel("Weekly capacity (hours)").fill("24");
+  await page.getByLabel("Skills (comma separated)").fill("Delivery, Support");
+  await page.getByRole("button", { name: "Save staff profile" }).click();
+  await expect(page.getByText("24 hours/week · Delivery, Support")).toBeVisible();
 
   for (const [name, theme] of [
     ["Aurora", "aurora"], ["Professional Dark", "professional-dark"], ["Professional Light", "professional-light"],

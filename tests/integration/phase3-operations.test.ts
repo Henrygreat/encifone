@@ -2,7 +2,8 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import type { ActiveMembership } from "@/core/tenancy";
-import { registerOwner } from "@/modules/identity/service";
+import { getOrganisationSettings, registerOwner, updateOrganisationSettings } from "@/modules/identity/service";
+import { updateOrganisationSettingsSchema } from "@/modules/identity/schemas";
 import { createProject, getProject } from "@/modules/projects/service";
 import { createWorkflowDefinition, triggerWorkflowExecution } from "@/modules/workflows/service";
 import { executeWorkflowExecution } from "@/modules/workflows/engine";
@@ -11,6 +12,7 @@ import { createAsset, updateAsset } from "@/modules/assets/service";
 import { createTicket, updateTicket } from "@/modules/helpdesk/service";
 import { createKnowledgeArticle, createKnowledgeCategory, updateKnowledgeArticle } from "@/modules/knowledge/service";
 import { createServiceRequest, updateServiceRequest } from "@/modules/service-requests/service";
+import { assignTeamMember, createDepartment, createTeam, listTeams, listWorkforceDirectory } from "@/modules/workforce/service";
 
 vi.mock("@/workers/queue-client", () => ({
   enqueueSystemJob: vi.fn().mockResolvedValue({ id: "mock-job" }),
@@ -52,6 +54,44 @@ afterAll(async () => {
 });
 
 describe("Phase 3 tenant isolation", () => {
+  it("scopes teams to the active organisation and returns only public staff fields", async () => {
+    const owner = await freshOrgOwner("TeamOwner");
+    const outsider = await freshOrgOwner("TeamOutsider");
+    const department = await createDepartment(outsider, { name: "Foreign department" });
+    await expect(createTeam(owner, { name: "Invalid team", departmentId: department.id })).rejects.toThrow("Department not found.");
+
+    const team = await createTeam(owner, { name: "Delivery" });
+    await expect(assignTeamMember(owner, team.id, outsider.membershipId)).rejects.toThrow("Team member not found.");
+    await assignTeamMember(owner, team.id, owner.membershipId);
+    const [listed] = await listTeams(owner);
+    expect(Object.keys(listed.members[0].membership.user).sort()).toEqual(["email", "name"]);
+    const [member] = await listWorkforceDirectory(owner);
+    expect(Object.keys(member).sort()).toEqual(["id", "membershipProfile", "role", "teamMemberships", "user"]);
+    await expect(listTeams(outsider)).resolves.toEqual([]);
+  });
+  it("allows a restricted member to view the active organisation profile without editing it", async () => {
+    const owner = await freshOrgOwner("ProfileOwner");
+    const other = await freshOrgOwner("ProfileOther");
+    const member = await prisma.membership.create({
+      data: { userId: other.userId, organisationId: owner.organisationId, role: "OPERATIONS_MANAGER" },
+    });
+    const membership: ActiveMembership = {
+      membershipId: member.id, userId: member.userId, organisationId: member.organisationId, role: member.role,
+    };
+    const input = updateOrganisationSettingsSchema.parse({
+      companyRegistrationNumber: " 01234 ",
+      businessAddress: " 20 Test Street\nLondon ",
+    });
+    await updateOrganisationSettings(owner, input);
+    await expect(getOrganisationSettings(membership)).resolves.toMatchObject({
+      companyRegistrationNumber: "01234", businessAddress: "20 Test Street\nLondon", canEdit: false,
+    });
+    await expect(updateOrganisationSettings(membership, { businessAddress: "Unauthorised" })).rejects.toThrow(/permission/i);
+    await expect(getOrganisationSettings(owner)).resolves.toMatchObject({ businessAddress: "20 Test Street\nLondon" });
+    await expect(getOrganisationSettings(other)).resolves.toMatchObject({ businessAddress: null });
+    await updateOrganisationSettings(owner, updateOrganisationSettingsSchema.parse({ businessAddress: " " }));
+    await expect(getOrganisationSettings(owner)).resolves.toMatchObject({ businessAddress: null, companyRegistrationNumber: "01234" });
+  });
   it("rejects foreign links on operations records and enforces write permissions", async () => {
     const owner = await freshOrgOwner("OperationsOwner");
     const outsider = await freshOrgOwner("OperationsOutsider");

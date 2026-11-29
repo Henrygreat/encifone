@@ -98,6 +98,8 @@ model Organisation {
   stripeInvoiceAccountId String? @unique
   defaultCurrency String   @default("GBP")
   timezone        String   @default("Europe/London")
+  companyRegistrationNumber String?
+  businessAddress String?
   // Lead-to-client conversion gating (docs/MASTER_ROADMAP.md 2.7). Both
   // default false, matching the Phase 2B behaviour already shipped and
   // tested (moveOpportunity creates a Client immediately on entering a

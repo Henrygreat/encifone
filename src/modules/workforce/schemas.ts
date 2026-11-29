@@ -14,7 +14,7 @@ export const createTeamSchema = z.object({
 
 export const updateMembershipProfileSchema = z.object({
   classification: z.nativeEnum(TeamMemberClassification).optional(),
-  skills: z.array(z.string().trim().min(1).max(80)).optional(),
+  skills: z.array(z.string().trim().min(1).max(80)).max(50).optional(),
   weeklyCapacityHours: z.number().int().min(1).max(168).optional(),
 });
 

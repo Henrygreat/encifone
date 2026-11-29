@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
@@ -46,6 +47,8 @@ interface MemberRow {
 interface OrganisationSettings {
   name: string;
   timezone: string;
+  companyRegistrationNumber: string | null;
+  businessAddress: string | null;
   canEdit: boolean;
   conversionRequiresContract: boolean;
   conversionRequiresPayment: boolean;
@@ -177,7 +180,7 @@ export default function MembersPage() {
       const response = await fetch("/api/v1/organisations/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: fields.get("name"), timezone: fields.get("timezone") }),
+        body: JSON.stringify(Object.fromEntries(fields)),
       });
       if (!response.ok) {
         const result = await response.json();
@@ -302,7 +305,7 @@ export default function MembersPage() {
         <CardHeader><CardTitle>Organisation profile</CardTitle></CardHeader>
         <CardContent>
           {settingsError ? <p role="alert">Could not load the organisation profile.</p> : settings ? (
-            <form key={JSON.stringify([settings.name, settings.timezone])} onSubmit={saveProfile} className="grid gap-4 sm:grid-cols-2">
+            <form key={JSON.stringify([settings.name, settings.timezone, settings.companyRegistrationNumber, settings.businessAddress])} onSubmit={saveProfile} className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="organisation-name">Organisation name</Label>
                 <Input id="organisation-name" name="name" defaultValue={settings.name} maxLength={160} required readOnly={!settings.canEdit} />
@@ -311,6 +314,14 @@ export default function MembersPage() {
                 <Label htmlFor="organisation-timezone">Timezone</Label>
                 <Input id="organisation-timezone" name="timezone" defaultValue={settings.timezone} maxLength={100} required readOnly={!settings.canEdit} aria-describedby="timezone-example" />
                 <p id="timezone-example" className="text-sm text-muted-foreground">Use a timezone such as Europe/London.</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="organisation-registration">Company registration number</Label>
+                <Input id="organisation-registration" name="companyRegistrationNumber" defaultValue={settings.companyRegistrationNumber ?? ""} maxLength={80} readOnly={!settings.canEdit} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="organisation-address">Business address</Label>
+                <Textarea id="organisation-address" name="businessAddress" defaultValue={settings.businessAddress ?? ""} maxLength={500} readOnly={!settings.canEdit} rows={3} />
               </div>
               {settings.canEdit && <div><Button type="submit" disabled={profileSaving}>Save organisation profile</Button></div>}
             </form>

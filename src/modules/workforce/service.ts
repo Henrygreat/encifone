@@ -11,10 +11,15 @@ export async function listWorkforceDirectory(acting: ActiveMembership) {
 
   return prisma.membership.findMany({
     where: { organisationId: acting.organisationId, status: "ACTIVE" },
-    include: {
+    select: {
+      id: true,
+      role: true,
       user: { select: { id: true, name: true, email: true } },
       membershipProfile: true,
-      teamMemberships: { include: { team: true } },
+      teamMemberships: {
+        where: { team: { organisationId: acting.organisationId } },
+        select: { team: { select: { id: true, name: true } } },
+      },
     },
     orderBy: { createdAt: "asc" },
   });
@@ -49,11 +54,22 @@ export async function createDepartment(acting: ActiveMembership, input: { name: 
 
 export async function listTeams(acting: ActiveMembership) {
   requireCapability(acting, Capability.WORKFORCE_VIEW);
-  return prisma.team.findMany({
+  const teams = await prisma.team.findMany({
     where: { organisationId: acting.organisationId },
-    include: { department: true, members: { include: { membership: { include: { user: true } } } } },
+    include: {
+      department: { select: { id: true, name: true, organisationId: true } },
+      members: {
+        where: { membership: { organisationId: acting.organisationId, status: "ACTIVE" } },
+        select: { membershipId: true, membership: { select: { user: { select: { name: true, email: true } } } } },
+      },
+    },
     orderBy: { name: "asc" },
   });
+  return teams.map(({ department, departmentId, ...team }) => ({
+    ...team,
+    departmentId: department?.organisationId === acting.organisationId ? departmentId : null,
+    department: department?.organisationId === acting.organisationId ? { id: department.id, name: department.name } : null,
+  }));
 }
 
 export async function createTeam(
@@ -61,6 +77,14 @@ export async function createTeam(
   input: { departmentId?: string; name: string; description?: string }
 ) {
   requireCapability(acting, Capability.WORKFORCE_MANAGE);
+
+  if (input.departmentId) {
+    const department = await prisma.department.findFirst({
+      where: { id: input.departmentId, organisationId: acting.organisationId },
+      select: { id: true },
+    });
+    if (!department) throw new NotFoundError("Department not found.");
+  }
 
   const team = await prisma.team.create({
     data: {
@@ -88,7 +112,7 @@ export async function assignTeamMember(acting: ActiveMembership, teamId: string,
   const team = await prisma.team.findFirst({ where: { id: teamId, organisationId: acting.organisationId } });
   if (!team) throw new NotFoundError("Team not found.");
 
-  const membership = await prisma.membership.findFirst({ where: { id: membershipId, organisationId: acting.organisationId } });
+  const membership = await prisma.membership.findFirst({ where: { id: membershipId, organisationId: acting.organisationId, status: "ACTIVE" } });
   if (!membership) throw new NotFoundError("Team member not found.");
 
   const link = await prisma.teamMembership.upsert({

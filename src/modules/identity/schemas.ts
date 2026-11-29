@@ -33,6 +33,8 @@ export const createOrganisationSchema = z.object({
 export type CreateOrganisationInput = z.infer<typeof createOrganisationSchema>;
 
 export const updateOrganisationSettingsSchema = z.object({
+  companyRegistrationNumber: z.string().trim().max(80).transform((value) => value || null).optional(),
+  businessAddress: z.string().trim().max(500).transform((value) => value || null).optional(),
   name: createOrganisationSchema.shape.name.trim().min(1).optional(),
   timezone: z.string().trim().max(100).regex(/^[a-z][a-z0-9_+/-]*$/i).refine((timezone) => {
     try {
