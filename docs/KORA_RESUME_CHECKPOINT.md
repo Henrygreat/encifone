@@ -1,13 +1,9 @@
 # Kora resume checkpoint
 
-## Active decision
+Current branch `feature/recovery-r1-r2-completion` is based on `7faa1ac`. Run `git log --oneline 7faa1ac..HEAD` for the checkpoint IDs and `git status --short` before continuing.
 
-Current authorised work is the programme documentation and R1 intake review. The documentation branch is `feature/recovery-programme-roadmap`, based on approved source-history tip `1a32b50`. Local master, tracking master and remote master matched at intake. R1 implementation commits `64ea93e`, `2e7c805`, `a0689cc` and `ff5a30f` are present. Production deployment and owner signoff remain unknown.
+The current requirements and evidence are in the [matrix](KORA_MASTER_REQUIREMENTS_MATRIX.csv) and [R1/R2 report](recovery/R1_R2_RELEASE_READINESS_REPORT.md). The local work addresses Website Chat setup discovery, social calendar hydration, readiness timeouts, cross-tenant workflow outcome reporting, and a read-only deployment smoke and identity token inventory.
 
-- **Completed**: source baseline comparison, historical audit crosswalk, programme requirements, gate sequence, architecture, provider, test and deployment documentation.
-- **Open**: R1 production SHA and migration confirmation, live identity mail and OAuth, trusted ingress, live S3 and malware policy, wider tenant/worker checks, legacy credential inventory and security alerting. Do not re-implement R1 features with local verification already recorded.
-- **Tests**: use the linked R1 report for historical execution. This documentation checkpoint validates the CSV and documentation links and checks changes are documentation-only.
-- **Next action**: obtain the owner's approved R1 staging and production acceptance record. Close open R1 technical checks on the appropriate R1 branch if authorised. Once R1 is deployed, verified and explicitly approved, use the approved master to create `feature/recovery-r2-stability` and start with the Website Chat discovery regression.
-- **Stop**: R2, R3 and development phases 7–13 remain gated.
+Next local task is R1.4b. Extend existing two-organisation fixtures to route-level cases with restricted staff and client portal accounts, then cover enabled worker and webhook handlers. Continue R2 primary-action tests by the same route inventory used in Chromium. The seven open R1 rows and the owner-run staging and production steps are listed in the report.
 
-Re-read [release gates](KORA_RELEASE_GATES.md), [recovery progress](recovery/RECOVERY_PROGRESS.md) and [requirements matrix](KORA_MASTER_REQUIREMENTS_MATRIX.csv) before the next implementation session. Use `git log -1` on the documentation branch for the documentation checkpoint itself.
+R1 and R2 release gates remain open. R3 awaits explicit owner acceptance.

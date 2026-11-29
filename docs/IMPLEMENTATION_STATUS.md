@@ -1,5 +1,7 @@
 # Implementation Status — EncifOne
 
+See the [R1/R2 release readiness report](recovery/R1_R2_RELEASE_READINESS_REPORT.md) for the latest local security, stability and deployment evidence. Both release gates remain open.
+
 _Last updated: 2026-11-27_
 
 > Rebranded from the working name "ClientOS AI" to **EncifOne** during the GitHub-integration pass (see "GitHub integration & branding" below). No database tables, Docker volumes, migration files, or other internal identifiers were renamed as part of this — see that section for exactly what was and wasn't touched, and why.

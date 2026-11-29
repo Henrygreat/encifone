@@ -1,5 +1,7 @@
 # Roadmap & MVP Scope — EncifOne
 
+R1 and R2 local recovery evidence and outstanding release prerequisites are recorded in the [R1/R2 release readiness report](recovery/R1_R2_RELEASE_READINESS_REPORT.md). R3 awaits both release decisions.
+
 ## Recovery and development programme
 
 **Kora — Your Intelligent Business Companion.** The programme develops a unified workspace with shared business context, verified workflows and permission-aware automation. The historical scopes and phase numbering below remain available for traceability. Recovery milestone numbers are separate from development phase numbers.

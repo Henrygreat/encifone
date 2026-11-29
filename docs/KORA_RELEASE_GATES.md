@@ -1,5 +1,7 @@
 # Kora release gates
 
+The [R1/R2 release readiness report](recovery/R1_R2_RELEASE_READINESS_REPORT.md) supersedes the intake decision for independent local R2 work. Production release and progression to R3 still require the recorded security evidence and owner decisions.
+
 ## Decision at intake
 
 **R1 remains open. R2 is blocked.** Local, tracking and server-side Git master matched at `1a32b50` at intake. The R1 commits are ancestors of master. Deployment provenance and owner approval were not supplied. A Git merge is evidence of source inclusion. Record the deployed revision, production checks and explicit owner decision independently.

@@ -1,5 +1,7 @@
 # Recovery progress
 
+Current checkpoint is `feature/recovery-r1-r2-completion` from `7faa1ac`. See the [R1/R2 release readiness report](R1_R2_RELEASE_READINESS_REPORT.md) and [requirements matrix](../KORA_MASTER_REQUIREMENTS_MATRIX.csv) for current evidence. The table below preserves the preceding R1 checkpoints.
+
 Audited baseline `81462ac`. Active branch `feature/recovery-r1-security`. The original audit was reviewed locally and is excluded from the recovery commits. R2 and Phase 7 remain on hold.
 
 | Requirement | Finding and severity | Root cause | Status | Files | Evidence and remaining gate | Commit |
