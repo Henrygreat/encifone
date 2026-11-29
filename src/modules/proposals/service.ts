@@ -285,6 +285,8 @@ export async function getProposalByPublicToken(token: string) {
   return proposal;
 }
 
+export class ProposalAlreadyRespondedError extends Error {}
+
 /** The client's own accept/decline action on the public link — not an
  * e-signature (no vendor is integrated; see docs/DECISION_LOG.md), just a
  * recorded response. */
@@ -306,7 +308,7 @@ export async function respondToPublicProposal(token: string, response: "ACCEPTED
         select: { status: true },
       });
       if (existing?.status === ProposalStatus.ACCEPTED || existing?.status === ProposalStatus.DECLINED) {
-        throw new Error("This proposal has already been responded to.");
+        throw new ProposalAlreadyRespondedError("This proposal has already been responded to.");
       }
       throw new NotFoundError("This proposal link is invalid or has expired.");
     }

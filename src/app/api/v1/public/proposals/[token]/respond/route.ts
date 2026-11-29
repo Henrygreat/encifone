@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { respondToPublicProposal } from "@/modules/proposals/service";
+import { ProposalAlreadyRespondedError, respondToPublicProposal } from "@/modules/proposals/service";
 import { errorResponse, ValidationError } from "@/lib/api";
 import { checkRateLimit, clientIpFrom } from "@/lib/rate-limit";
 
@@ -21,6 +21,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
     const proposal = await respondToPublicProposal(token, result.data.response);
     return NextResponse.json(proposal);
   } catch (error) {
+    if (error instanceof ProposalAlreadyRespondedError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
     return errorResponse(error);
   }
 }

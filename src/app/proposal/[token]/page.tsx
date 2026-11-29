@@ -153,7 +153,7 @@ export default function PublicProposalPage() {
               <p className="mt-6 text-center text-sm text-muted-foreground">
                 You already responded to this proposal.
               </p>
-            ) : (
+            ) : ["SENT", "VIEWED"].includes(data.status) ? (
               <div className="mt-6 flex justify-center gap-3">
                 <Button variant="outline" disabled={responding} onClick={() => onRespond("DECLINED")}>
                   Decline
@@ -162,6 +162,8 @@ export default function PublicProposalPage() {
                   Accept proposal
                 </Button>
               </div>
+            ) : (
+              <p className="mt-6 text-center text-sm text-muted-foreground">This proposal is currently closed to responses.</p>
             )}
           </div>
         )}
