@@ -12,7 +12,7 @@ import { createAsset, updateAsset } from "@/modules/assets/service";
 import { createTicket, updateTicket } from "@/modules/helpdesk/service";
 import { createKnowledgeArticle, createKnowledgeCategory, updateKnowledgeArticle } from "@/modules/knowledge/service";
 import { createServiceRequest, updateServiceRequest } from "@/modules/service-requests/service";
-import { assignTeamMember, createDepartment, createTeam, listTeams, listWorkforceDirectory } from "@/modules/workforce/service";
+import { assignTeamMember, createDepartment, createTeam, createTimeEntry, listTeams, listWorkforceDirectory } from "@/modules/workforce/service";
 
 vi.mock("@/workers/queue-client", () => ({
   enqueueSystemJob: vi.fn().mockResolvedValue({ id: "mock-job" }),
@@ -54,6 +54,21 @@ afterAll(async () => {
 });
 
 describe("Phase 3 tenant isolation", () => {
+  it("records time against the task's project and rejects foreign or mismatched work", async () => {
+    const owner = await freshOrgOwner("TimeOwner");
+    const outsider = await freshOrgOwner("TimeOutsider");
+    const project = await createProject(owner, { name: "Delivery", memberIds: [] });
+    const otherProject = await createProject(owner, { name: "Other", memberIds: [] });
+    const foreignProject = await createProject(outsider, { name: "Foreign", memberIds: [] });
+    const task = await prisma.task.create({ data: { organisationId: owner.organisationId, projectId: project.id, title: "Delivery task" } });
+    const input = { workDate: new Date(), minutes: 30 };
+    await expect(createTimeEntry(owner, { ...input, taskId: task.id, projectId: otherProject.id })).rejects.toThrow();
+    await expect(createTimeEntry(owner, { ...input, projectId: foreignProject.id })).rejects.toThrow("Project not found.");
+    await expect(createTimeEntry(outsider, { ...input, taskId: task.id })).rejects.toThrow("Task not found.");
+    await expect(createTimeEntry(owner, { ...input, taskId: task.id })).resolves.toMatchObject({
+      organisationId: owner.organisationId, projectId: project.id, taskId: task.id, minutes: 30,
+    });
+  });
   it("scopes teams to the active organisation and returns only public staff fields", async () => {
     const owner = await freshOrgOwner("TeamOwner");
     const outsider = await freshOrgOwner("TeamOutsider");

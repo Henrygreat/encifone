@@ -2,7 +2,7 @@ import { TimeEntryApprovalStatus } from "@prisma/client";
 import { writeAuditLog } from "@/core/audit";
 import { Capability } from "@/core/permissions";
 import type { ActiveMembership } from "@/core/tenancy";
-import { NotFoundError } from "@/lib/api";
+import { NotFoundError, ValidationError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { requireCapability } from "@/modules/operations/auth";
 
@@ -172,12 +172,31 @@ export async function createTimeEntry(
 ) {
   requireCapability(acting, Capability.TASK_MANAGE);
 
+  let projectId = input.projectId;
+  if (input.taskId) {
+    const task = await prisma.task.findFirst({
+      where: { id: input.taskId, organisationId: acting.organisationId, deletedAt: null },
+      select: { projectId: true },
+    });
+    if (!task) throw new NotFoundError("Task not found.");
+    if (projectId && projectId !== task.projectId) {
+      throw new ValidationError(["The selected task does not belong to the selected project."]);
+    }
+    projectId ??= task.projectId ?? undefined;
+  }
+  if (projectId && !await prisma.project.findFirst({
+    where: { id: projectId, organisationId: acting.organisationId, archivedAt: null },
+    select: { id: true },
+  })) {
+    throw new NotFoundError("Project not found.");
+  }
+
   const entry = await prisma.timeEntry.create({
     data: {
       organisationId: acting.organisationId,
       membershipId: acting.membershipId,
       taskId: input.taskId,
-      projectId: input.projectId,
+      projectId,
       workDate: input.workDate,
       minutes: input.minutes,
       isBillable: input.isBillable ?? true,
