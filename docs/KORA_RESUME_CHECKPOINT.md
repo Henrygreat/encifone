@@ -1,5 +1,7 @@
 # Kora resume checkpoint
 
+Current branch `feature/kora-r3-r7-functional-completion` carries validated implementation commits from `2c79c1a` through `cd0a995`. The [implementation report](recovery/R3_R7_FUNCTIONAL_COMPLETION_REPORT.md) lists the scope and remaining work. Resume with R3.3-01 personal settings. Inspect the authenticated account page and user fields, then add a validated self-only profile update and a persistence regression. Continue with the remaining R3 requirements and the five-milestone acceptance journey. Use the tracked validation database and confirm its URL before migration or write tests.
+
 Current authorised branch is `feature/kora-r3-r7-functional-completion` from master `4d933fc`. Source checkpoint `97fd0e8` implements R3 workspace name and timezone editing in the existing settings page and identity service. See the [current implementation report](recovery/R3_R7_FUNCTIONAL_COMPLETION_REPORT.md) for the exact next task and test evidence. The material below is the previous R1/R2 checkpoint and retains its outstanding release gates.
 
 Current branch `feature/recovery-r1-r2-completion` is based on `7faa1ac`. Run `git log --oneline 7faa1ac..HEAD` for the checkpoint IDs and `git status --short` before continuing.

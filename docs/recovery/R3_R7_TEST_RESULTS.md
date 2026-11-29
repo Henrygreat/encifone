@@ -1,5 +1,15 @@
 # R3–R7 test results
 
+## Current checkpoint
+
+- Vitest passed 154 tests across 29 files on the isolated validation database. An additional targeted run after the proposal conflict UI change passed all eight proposal and client tests.
+- Chromium passed 14 tests against a local production build. Three dedicated dashboard layout cases were skipped because their authenticated fixture was unavailable. The recovery test exercised all three appearance themes and verified organisation profile and workforce operations.
+- TypeScript, lint and the production build passed. The two existing React Hook Form lint warnings remain.
+- The additive profile migration applied successfully. Prisma validation and client generation passed, all 40 migration checksums matched, and schema diff showed no drift.
+- Twilio contract coverage used a mock. Docker builds, live provider operations and the 35-step consolidated acceptance scenario remain unverified in this batch.
+
+## Previous checkpoint
+
 | Check | Result |
 | --- | --- |
 | Vitest on the local validation database | 148 passed in 29 files |

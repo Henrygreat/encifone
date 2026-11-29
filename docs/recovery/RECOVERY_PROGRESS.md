@@ -1,5 +1,7 @@
 # Recovery progress
 
+The [R3–R7 report](R3_R7_FUNCTIONAL_COMPLETION_REPORT.md) now records additional local implementation in all five milestones. Their acceptance journeys and release gates remain open.
+
 The [R3–R7 implementation checkpoint](R3_R7_FUNCTIONAL_COMPLETION_REPORT.md) records the first R3 profile changes and test results. R1 and R2 production evidence remains open.
 
 Current checkpoint is `feature/recovery-r1-r2-completion` from `7faa1ac`. See the [R1/R2 release readiness report](R1_R2_RELEASE_READINESS_REPORT.md) and [requirements matrix](../KORA_MASTER_REQUIREMENTS_MATRIX.csv) for current evidence. The table below preserves the preceding R1 checkpoints.
