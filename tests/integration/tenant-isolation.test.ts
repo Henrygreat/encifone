@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import * as inviteEmail from "@/modules/identity/invite-email";
 import { randomUUID } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { ForbiddenError } from "@/core/permissions";
@@ -9,6 +10,7 @@ import {
   inviteMember,
   listMembers,
   registerOwner,
+  revokeStaffInvite,
 } from "@/modules/identity/service";
 import { membershipIdFor } from "../helpers/membership";
 
@@ -23,6 +25,7 @@ import { membershipIdFor } from "../helpers/membership";
 
 const createdOrgIds: string[] = [];
 const createdUserIds: string[] = [];
+const invitations = new Map<string, string>();
 
 function uniqueEmail(prefix: string) {
   return `${prefix}-${randomUUID()}@test.clientos.invalid`;
@@ -34,6 +37,7 @@ let actingAsOrgAOwner: ActiveMembership;
 let actingAsOrgBOwner: ActiveMembership;
 
 beforeAll(async () => {
+  vi.spyOn(inviteEmail, "staffInviteSender").mockReturnValue(async (email, token) => { invitations.set(email, token); });
   orgAOwner = await registerOwner({
     name: "Org A Owner",
     email: uniqueEmail("owner-a"),
@@ -111,17 +115,19 @@ describe("invite permission enforcement", () => {
 
   it("lets an owner invite a member and the invite activates on accept", async () => {
     const inviteeEmail = uniqueEmail("invitee");
-    const { inviteToken } = await inviteMember(actingAsOrgAOwner, {
+    const result = await inviteMember(actingAsOrgAOwner, {
       email: inviteeEmail,
       role: "TEAM_MEMBER",
     });
 
     const { userId, organisationId } = await acceptInvite({
-      token: inviteToken,
+      token: invitations.get(inviteeEmail)!,
       name: "Invited Member",
       password: "password123",
     });
     createdUserIds.push(userId);
+    expect(result).not.toHaveProperty("inviteToken");
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: userId } })).emailVerified).toBeInstanceOf(Date);
 
     expect(organisationId).toBe(orgAOwner.organisationId);
 
@@ -136,5 +142,40 @@ describe("invite permission enforcement", () => {
 
     const orgBMembers = await listMembers(actingAsOrgBOwner);
     expect(orgBMembers.some((m) => m.userId === userId)).toBe(false);
+  });
+
+  it("protects an existing identity and rejects wrong-user and concurrent invite acceptance", async () => {
+    const owner = await prisma.user.findUniqueOrThrow({ where: { id: orgBOwner.userId } });
+    const { membershipId } = await inviteMember(actingAsOrgAOwner, { email: owner.email, role: "TEAM_MEMBER" });
+    const token = invitations.get(owner.email)!;
+    const pending = await prisma.membership.findUniqueOrThrow({ where: { id: membershipId } });
+    expect(pending.inviteToken).toBeNull();
+    expect(pending.inviteTokenHash).not.toBe(token);
+    await expect(acceptInvite({ token, password: "different-password", name: "Changed name" })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(acceptInvite({ token }, orgAOwner.userId)).rejects.toBeInstanceOf(ForbiddenError);
+    const concurrent = await Promise.allSettled([1, 2].map(() => acceptInvite({ token }, owner.id)));
+    expect(concurrent.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    await expect(acceptInvite({ token }, owner.id)).rejects.toThrow();
+    const unchanged = await prisma.user.findUniqueOrThrow({ where: { id: owner.id } });
+    expect(unchanged.passwordHash).toBe(owner.passwordHash);
+    expect(unchanged.name).toBe(owner.name);
+  });
+
+  it("rejects privilege escalation and expires, revokes, and rotates outstanding invitation tokens", async () => {
+    const email = uniqueEmail("rotation");
+    await expect(inviteMember(actingAsOrgAOwner, { email, role: "PLATFORM_SUPER_ADMIN" })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(inviteMember(actingAsOrgAOwner, { email, role: "ORGANISATION_OWNER" })).rejects.toBeInstanceOf(ForbiddenError);
+    const { membershipId } = await inviteMember(actingAsOrgAOwner, { email, role: "TEAM_MEMBER" });
+    const first = invitations.get(email)!;
+    const { userId } = await prisma.membership.update({ where: { id: membershipId }, data: { inviteExpiresAt: new Date(0) } });
+    createdUserIds.push(userId);
+    await expect(acceptInvite({ token: first, password: "password123" })).rejects.toThrow();
+    await inviteMember(actingAsOrgAOwner, { email, role: "TEAM_MEMBER" });
+    const second = invitations.get(email)!;
+    expect(second).not.toBe(first);
+    await expect(acceptInvite({ token: first, password: "password123" })).rejects.toThrow();
+    await expect(revokeStaffInvite(actingAsOrgBOwner, membershipId)).rejects.toThrow();
+    await revokeStaffInvite(actingAsOrgAOwner, membershipId);
+    await expect(acceptInvite({ token: second, password: "password123" })).rejects.toThrow();
   });
 });

@@ -3,22 +3,22 @@ import { MembershipRole } from "@prisma/client";
 
 export const registerSchema = z.object({
   name: z.string().min(1).max(120),
-  email: z.string().email().toLowerCase(),
-  password: z.string().min(8).max(200),
+  email: z.string().trim().max(254).email().toLowerCase(),
+  password: z.string().min(8).max(72).refine((password) => new TextEncoder().encode(password).length <= 72),
   organisationName: z.string().min(1).max(160),
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
 
 export const inviteMemberSchema = z.object({
-  email: z.string().email().toLowerCase(),
+  email: z.string().trim().max(254).email().toLowerCase(),
   role: z.nativeEnum(MembershipRole),
 });
 export type InviteMemberInput = z.infer<typeof inviteMemberSchema>;
 
 export const acceptInviteSchema = z.object({
-  token: z.string().min(1),
+  token: z.string().regex(/^[a-f0-9]{64}$/),
   name: z.string().min(1).max(120).optional(),
-  password: z.string().min(8).max(200),
+  password: z.string().min(8).max(72).refine((password) => new TextEncoder().encode(password).length <= 72).optional(),
 });
 export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>;
 

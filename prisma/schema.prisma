@@ -63,6 +63,7 @@ model User {
   image         String?
   // Null for users who have only ever authenticated via OAuth.
   passwordHash  String?
+  sessionVersion Int       @default(0)
   // Stub only — no TOTP enrolment/challenge flow is implemented yet (Phase 1).
   mfaEnabled    Boolean   @default(false)
   createdAt     DateTime  @default(now())
@@ -395,6 +396,8 @@ model Membership {
   isDefault      Boolean          @default(false)
   // Set when status = INVITED; cleared once the invite is accepted.
   inviteToken    String?          @unique
+  inviteTokenHash String?         @unique
+  inviteExpiresAt DateTime?
   invitedAt      DateTime?
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt

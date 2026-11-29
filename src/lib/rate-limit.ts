@@ -1,4 +1,6 @@
 import { redis } from "@/lib/redis";
+import { isIP } from "node:net";
+import { createHash } from "node:crypto";
 
 /**
  * A Redis fixed-window counter — docs/SECURITY.md's committed "Redis
@@ -19,23 +21,44 @@ export class RateLimitError extends Error {
   }
 }
 
+export class RateLimitUnavailableError extends Error {
+  constructor() {
+    super("The request cannot be processed right now.");
+    this.name = "RateLimitUnavailableError";
+  }
+}
+
+export function rateLimitIdentity(value: string) {
+  return createHash("sha256").update(value.trim().toLowerCase()).digest("hex");
+}
+
+const increment = `
+local count = redis.call('INCR', KEYS[1])
+local ttl = redis.call('TTL', KEYS[1])
+if ttl < 0 then
+  redis.call('EXPIRE', KEYS[1], ARGV[1])
+  ttl = tonumber(ARGV[1])
+end
+return {count, ttl}
+`;
+
 export async function checkRateLimit(key: string, limit: number, windowSeconds: number, failClosed = false): Promise<void> {
   const redisKey = `ratelimit:${key}`;
   try {
-    const count = await redis.incr(redisKey);
-    if (count === 1) {
-      await redis.expire(redisKey, windowSeconds);
-    }
+    const [count, ttl] = await redis.eval(increment, 1, redisKey, windowSeconds) as [number, number];
     if (count > limit) {
-      const ttl = await redis.ttl(redisKey);
+      console.warn("[security]", { event: "rate_limit_exceeded", scope: key.split(":")[0] });
       throw new RateLimitError(ttl > 0 ? ttl : windowSeconds);
     }
   } catch (error) {
     if (error instanceof RateLimitError) throw error;
-    if (failClosed) throw new Error("Rate limiting unavailable.");
+    if (failClosed) {
+      console.warn("[security]", { event: "rate_limit_unavailable", scope: key.split(":")[0] });
+      throw new RateLimitUnavailableError();
+    }
     // Redis unreachable or another transient error — never let a
     // rate-limiter outage take down an otherwise-healthy endpoint.
-    console.error("Rate limit check failed open:", error instanceof Error ? error.message : error);
+    console.warn("[security]", { event: "rate_limit_fail_open", scope: key.split(":")[0] });
   }
 }
 
@@ -43,6 +66,10 @@ export async function checkRateLimit(key: string, limit: number, windowSeconds: 
  * prefer the authenticated user/org, fall back to IP for unauthenticated
  * public endpoints. Never the request body (which is untrusted input). */
 export function clientIpFrom(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  return forwarded?.split(",")[0]?.trim() || "unknown";
+  // The edge must strip and replace this dedicated header. Never accept a
+  // client-selected X-Forwarded-For chain as authoritative.
+  const header = process.env.TRUSTED_CLIENT_IP_HEADER?.trim().toLowerCase();
+  if (header !== "x-kora-client-ip") return "unknown";
+  const value = request.headers.get(header)?.trim() ?? "";
+  return isIP(value) ? value : "unknown";
 }

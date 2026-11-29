@@ -3,8 +3,9 @@ import { Prisma } from "@prisma/client";
 import type { ZodSchema } from "zod";
 import { ForbiddenError } from "@/core/permissions";
 import { NoActiveOrganisationError, UnauthenticatedError } from "@/core/tenancy";
-import { RateLimitError } from "@/lib/rate-limit";
+import { RateLimitError, RateLimitUnavailableError } from "@/lib/rate-limit";
 import { NotFoundError, ValidationError } from "@/lib/api-errors";
+import { randomUUID } from "node:crypto";
 
 export { NotFoundError, ValidationError } from "@/lib/api-errors";
 
@@ -52,6 +53,11 @@ export function errorResponse(error: unknown): NextResponse {
       { status: 429, headers: { "Retry-After": String(error.retryAfterSeconds) } }
     );
   }
-  const message = error instanceof Error ? error.message : "Something went wrong.";
-  return NextResponse.json({ error: message }, { status: 400 });
+  if (error instanceof RateLimitUnavailableError) {
+    return NextResponse.json({ error: error.message }, { status: 503, headers: { "Retry-After": "30" } });
+  }
+  const reference = randomUUID();
+  console.error("[api]", { event: "unexpected_error", reference,
+    ...(error instanceof Prisma.PrismaClientKnownRequestError ? { code: error.code } : {}) });
+  return NextResponse.json({ error: "The request could not be processed.", reference }, { status: 500 });
 }

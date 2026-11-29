@@ -69,7 +69,6 @@ export default function MembersPage() {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<string>("TEAM_MEMBER");
   const [submitting, setSubmitting] = useState(false);
-  const [lastInviteLink, setLastInviteLink] = useState<string | null>(null);
   const [aiProvider, setAiProvider] = useState<string>("ANTHROPIC");
   const [aiModel, setAiModel] = useState("");
   const [aiApiKey, setAiApiKey] = useState("");
@@ -194,14 +193,24 @@ export default function MembersPage() {
         toast.error(result.error ?? "Could not send invite.");
         return;
       }
-      const link = `${window.location.origin}/accept-invite?token=${result.inviteToken}`;
-      setLastInviteLink(link);
       await queryClient.invalidateQueries({ queryKey: ["memberships"] });
       setEmail("");
-      toast.success("Invite created — share the link below (email delivery isn't wired up yet).");
+      toast.success("Invitation sent.");
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function revokeInvite(id: string) {
+    const response = await fetch("/api/v1/memberships/invite", {
+      method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }),
+    });
+    if (!response.ok) {
+      toast.error("Could not revoke the invitation.");
+      return;
+    }
+    await queryClient.invalidateQueries({ queryKey: ["memberships"] });
+    toast.success("Invitation revoked.");
   }
 
   return (
@@ -218,8 +227,7 @@ export default function MembersPage() {
             <DialogHeader>
               <DialogTitle>Invite a team member</DialogTitle>
               <DialogDescription>
-                No email provider is configured yet (docs/MASTER_ROADMAP.md) — you&apos;ll get a link to
-                share with them directly.
+                The invitation is sent to the supplied email. Sending again replaces an outstanding invitation for the same role.
               </DialogDescription>
             </DialogHeader>
             <div className="flex flex-col gap-4">
@@ -240,7 +248,7 @@ export default function MembersPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {MEMBERSHIP_ROLES.map((r) => (
+                    {MEMBERSHIP_ROLES.filter((r) => r !== "PLATFORM_SUPER_ADMIN" && r !== "ORGANISATION_OWNER").map((r) => (
                       <SelectItem key={r} value={r}>
                         {formatRoleLabel(r)}
                       </SelectItem>
@@ -248,11 +256,6 @@ export default function MembersPage() {
                   </SelectContent>
                 </Select>
               </div>
-              {lastInviteLink && (
-                <div className="rounded-md border border-border bg-muted p-3 text-xs break-all text-muted-foreground">
-                  {lastInviteLink}
-                </div>
-              )}
             </div>
             <DialogFooter>
               <Button onClick={sendInvite} disabled={submitting || !email}>
@@ -428,6 +431,8 @@ export default function MembersPage() {
                 <Badge variant={member.status === "ACTIVE" ? "default" : "outline"}>
                   {member.status}
                 </Badge>
+                {member.status === "INVITED" && <Button type="button" variant="ghost" size="sm"
+                  onClick={() => void revokeInvite(member.id).catch(() => toast.error("Could not revoke the invitation."))}>Revoke invitation</Button>}
               </TableCell>
             </TableRow>
           ))}
