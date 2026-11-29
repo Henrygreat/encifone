@@ -23,3 +23,7 @@ Audited baseline `81462ac`. Active branch `feature/recovery-r1-security`. The or
 Eight matrix rows have local verification. Latest validated source checkpoint `ff5a30f` signs the upload length and makes form and JSON sign-in attempts share the same throttle. The local audit baseline remains excluded from commits. No previous exploitation evidence was collected.
 
 The next task is a credential-free audit of legacy token metadata followed by an approved cleanup and rotation plan, then an authorised staging run of invitation delivery, edge throttling, OAuth and object storage. Continue tenant and security-event coverage where the table remains open. See the deployment and test documents for exact gates.
+
+## Master programme intake
+
+R1 source is now included in synchronised master at `1a32b50`. The locally verified rows above retain their evidence. Production deployment provenance, live provider and edge tests and explicit owner acceptance were not established. R2 stays blocked until the [R1 release gate](../KORA_RELEASE_GATES.md) passes. See the [programme resume checkpoint](../KORA_RESUME_CHECKPOINT.md).

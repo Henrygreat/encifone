@@ -1,5 +1,44 @@
 # Roadmap & MVP Scope — EncifOne
 
+## Recovery and development programme
+
+**Kora — Your Intelligent Business Companion.** The programme develops a unified workspace with shared business context, verified workflows and permission-aware automation. The historical scopes and phase numbering below remain available for traceability. Recovery milestone numbers are separate from development phase numbers.
+
+**Current gate: R1.** R1 source is present in verified Git master `1a32b50`. The critical invitation path and selected account, tenant, API and file controls passed locally. Live provider, ingress, storage, rollout and owner acceptance evidence remains open. R2 is blocked. See [release gates](KORA_RELEASE_GATES.md) and [recovery progress](recovery/RECOVERY_PROGRESS.md).
+
+| Recovery milestone | Programme scope | Release sequencing |
+| --- | --- | --- |
+| R1 Security and account protection | Existing dedicated mandate; contain invitation risk, verify identity, tenant and abuse controls, storage and operations | Source included; release open |
+| R2 Application stability | 2.1 repair enabled routes and interactions, 2.2 reliability, 2.3 deployment stability, 2.4 route and primary-action acceptance | After deployed and approved R1 |
+| R3 Foundation | 3.1 identity, 3.2 organisations, 3.3 preferences, 3.4 integration registry | After approved R2 |
+| R4 CRM, sales and clients | 4.1 CRM, 4.2 pipelines, 4.3 proposals and contracts, 4.4 onboarding, 4.5 portal, 4.6 client success | After approved R3 |
+| R5 Operations | 5.1 projects, 5.2 tasks, 5.3 helpdesk, 5.4 service requests, 5.5 catalogue, 5.6 knowledge, 5.7 assets, 5.8 capacity, 5.9 operational workflows | After approved R4 |
+| R6 Finance | 6.1 estimates, 6.2 invoices, 6.3 payments, 6.4 expenses, 6.5 subscriptions and retainers, 6.6 finance reporting | After approved R5 |
+| R7 Communications | 7.1 Inbox, 7.2 mail, 7.3 SMS and WhatsApp, 7.4 chat, 7.5 calendar and booking, 7.6 business integrations | After approved R6 |
+| R8 Growth | 8.1 audiences, 8.2 email marketing, 8.3 social, 8.4 capture and landing pages, 8.5 Content Studio, 8.6 reputation, 8.7 loyalty/referrals, 8.8 automation, 8.9 analytics | After approved R7 |
+| R9 Acceptance | Combined business journey, security, accessibility, performance, provider evidence and reconciliation of the original 235 audit requirements | After approved R8. Explicit release acceptance before Phase 7 |
+
+Advanced development starts after approved R9.
+
+| Phase | Programme scope | Branch |
+| --- | --- | --- |
+| 7 Kora AI Intelligence | Gateway, business memory, assistant, voice, documents, proactive insights and authorised action framework | `feature/phase-7-ai-intelligence` |
+| 8 Agents and Digital Workforce | Agent management, executive, sales, marketing, finance, support, project, receptionist, research, compliance and orchestration | `feature/phase-8-ai-agents` |
+| 9 Advanced Automation | Visual composer, triggers, actions, durable execution and template marketplace | `feature/phase-9-automation` |
+| 10 Business Intelligence | Executive dashboard, custom reports, predictive analytics and evidence-based recommendations | `feature/phase-10-business-intelligence` |
+| 11 Mobile Companion | Mobile and possible native foundation, voice, document capture and device security | `feature/phase-11-mobile` |
+| 12 Commercialisation | Billing, platform administration, onboarding, cost controls, agency and commercial readiness | `feature/phase-12-commercialisation` |
+| 13 Enterprise and Ecosystem | Enterprise identity, governance, developer APIs, marketplace and deployment options | `feature/phase-13-enterprise` |
+
+Use a separate local feature branch for each approved milestone. Preserve tenant and client isolation, existing themes and Docker build topology. Each feature needs a working UI and service, persisted state, permissions, failure handling and relevant functional evidence. Releases and merges require owner action.
+
+- [Master requirements matrix](KORA_MASTER_REQUIREMENTS_MATRIX.csv)
+- [Programme architecture](KORA_ARCHITECTURE.md)
+- [Integration registry](KORA_INTEGRATION_REGISTRY.md)
+- [Acceptance and test strategy](KORA_TEST_STRATEGY.md)
+- [Deployment guide](KORA_DEPLOYMENT_GUIDE.md)
+- [Resume checkpoint](KORA_RESUME_CHECKPOINT.md)
+
 ## 1. Guiding rule
 
 Build and validate one thin, end-to-end vertical slice before expanding breadth. No phase implements more than one or two domain modules at production quality; everything else stays out of scope until its phase arrives.

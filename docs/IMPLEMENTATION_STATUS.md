@@ -474,3 +474,11 @@ The [Phase 6.11 report](PHASE_6_11_ENHANCEMENT_REPORT.md) records the calendar a
 The [Phase 6.12 implementation report](PHASE_6_12_IMPLEMENTATION_REPORT.md) records the identity, settings and Facebook Page connection checkpoint. Provider publishing and analytics remain pending.
 
 The [Phase 6.13 progress checkpoint](PHASE_6_INTEGRATION_PROGRESS.md) records the Facebook Page delivery worker, GitHub identity, audience editing and integration discovery. Phase 6 remains open.
+
+## Recovery programme intake
+
+Local master, the remote-tracking ref and remote master matched at `1a32b50`. R1 has eight locally verified requirement rows in the existing recovery record. The critical invitation fix is present in master. No production deployment revision or owner approval was established at intake. Live provider, ingress and object storage checks, wider tenant and worker coverage, credential inventory and monitoring acceptance remain open. R2 and Phase 7 are gated.
+
+The original audit counts remain historical. The [master requirements matrix](KORA_MASTER_REQUIREMENTS_MATRIX.csv) carries both the historical classification and the programme status. See the [release gates](KORA_RELEASE_GATES.md) and [resume checkpoint](KORA_RESUME_CHECKPOINT.md).
+
+The matrix contains 869 programme rows and 235 historical references. Within R1, 8 of 15 rows have local verification (53.3%). This measures verified evidence at the requirement level. It conveys neither a production release result nor a completion estimate for later phases. Unreviewed future programme rows retain their planning status until milestone intake reconciles them with existing source and historical evidence. Historical references are excluded from programme progress totals to avoid double counting.
