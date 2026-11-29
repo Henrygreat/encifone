@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# Run this AFTER a deployment to verify it actually succeeded. Safe to run
-# repeatedly against a live environment — every request is read-only
-# (health/auth-smoke only; auth smoke test creates and leaves a throwaway
-# test account, since there is no account-deletion endpoint yet — see
-# docs/TESTING.md).
+# The default smoke check is read-only. Set VERIFY_STAGING_AUTH=1 only
+# for an isolated environment where creating a test account is acceptable.
 #
 # Usage: scripts/deploy-verify.sh [base_url]
 #   scripts/deploy-verify.sh                       # defaults to http://localhost:3000
@@ -40,6 +37,7 @@ step "Protected routes reject unauthenticated access correctly (not a 500)"
 CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "$BASE_URL/api/v1/memberships" || echo 000)
 [ "$CODE" = "401" ] && ok "Correctly rejected with 401 (HTTP $CODE)" || bad "Expected 401, got HTTP $CODE"
 
+if [ "${VERIFY_STAGING_AUTH:-0}" = "1" ]; then
 step "Auth smoke test (register + sign in + session + authenticated API call)"
 EMAIL="deploy-verify-$(date +%s)@example.com"
 COOKIES=$(mktemp)
@@ -66,10 +64,13 @@ else
   bad "Registration failed (HTTP $REGISTER_CODE) — cannot continue auth smoke test"
 fi
 rm -f "$COOKIES"
+else
+  echo "  SKIP: Account creation and authenticated checks require VERIFY_STAGING_AUTH=1."
+fi
 
 echo ""
 if [ "$failures" -gt 0 ]; then
   echo "DEPLOY VERIFICATION FAILED: $failures check(s) failed."
   exit 1
 fi
-echo "DEPLOY VERIFICATION PASSED against $BASE_URL."
+echo "DEPLOY SMOKE CHECKS PASSED against $BASE_URL."

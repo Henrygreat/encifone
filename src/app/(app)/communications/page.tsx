@@ -99,7 +99,8 @@ export default async function Communications({ searchParams }: { searchParams: P
   const visible = providers.filter((provider) => {
     if (search && ![provider.name, provider.description, categories[provider.category].label].join(" ").toLowerCase().includes(search.toLowerCase())) return false;
     if (filter === "connected") return provider.state === "Connected";
-    if (filter === "available") return ["Available", "Ready to connect", "Not connected"].includes(provider.state);
+    if (filter === "available") return Boolean(provider.href) &&
+      ["Available", "Ready to connect", "Not connected", "Configuration required"].includes(provider.state);
     if (filter === "attention") return ["Connection failed", "Reauthorisation required", "Configured · activity unverified"].includes(provider.state);
     return filter === "all" || provider.category === filter;
   });

@@ -3,13 +3,18 @@ import { redis } from "@/lib/redis";
 
 const CHECK_TIMEOUT_MS = 3000;
 
-function withTimeout<T>(promise: Promise<T>, label: string): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<T>((_, reject) =>
-      setTimeout(() => reject(new Error(`${label} check timed out after ${CHECK_TIMEOUT_MS}ms`)), CHECK_TIMEOUT_MS)
-    ),
-  ]);
+async function status(check: () => Promise<unknown>): Promise<"ok" | "error"> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      check().then(() => "ok" as const),
+      new Promise<"error">((resolve) => { timer = setTimeout(() => resolve("error"), CHECK_TIMEOUT_MS); }),
+    ]);
+  } catch {
+    return "error";
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export interface ReadinessResult {
@@ -24,21 +29,9 @@ export interface ReadinessResult {
  * from a public route).
  */
 export async function checkReadiness(): Promise<ReadinessResult> {
-  const checks: ReadinessResult["checks"] = { database: "error", redis: "error" };
-
-  try {
-    await withTimeout(prisma.$queryRaw`SELECT 1`, "database");
-    checks.database = "ok";
-  } catch {
-    checks.database = "error";
-  }
-
-  try {
-    await withTimeout(redis.ping(), "redis");
-    checks.redis = "ok";
-  } catch {
-    checks.redis = "error";
-  }
-
-  return { ready: Object.values(checks).every((status) => status === "ok"), checks };
+  const [database, redisStatus] = await Promise.all([
+    status(() => prisma.$queryRaw`SELECT 1`),
+    status(() => redis.ping()),
+  ]);
+  return { ready: database === "ok" && redisStatus === "ok", checks: { database, redis: redisStatus } };
 }

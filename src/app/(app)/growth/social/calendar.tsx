@@ -34,7 +34,7 @@ export function SocialCalendar({ dates, posts, composeUrl, canEdit, move }: {
           }
           form.current.requestSubmit();
         }}>
-        <h3 className="text-xs font-medium">{new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", timeZone: "UTC" }).format(new Date(date + "T00:00:00Z"))}</h3>
+        <h3 className="text-xs font-medium">{new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" }).format(new Date(date + "T00:00:00Z"))}</h3>
         {posts.filter((post) => post.plannedDate === date).map((post) => <Link key={post.id}
           href={composeUrl + "&draft=" + post.id} draggable={canEdit && !post.approved}
           onDragStart={() => { if (canEdit && !post.approved) drag.current = post; }}

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { NAV_GROUPS } from "../../src/components/app-shell/nav-config";
 
 test.use({ timezoneId: "Pacific/Auckland" });
 
@@ -105,6 +106,18 @@ test("an authenticated user can switch workspaces and load core modules without 
     await page.getByRole("menuitem", { name: new RegExp(name) }).click();
     await expect(page.locator("html")).toHaveClass(new RegExp(theme));
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
+  }
+  const enabledRoutes = new Set(NAV_GROUPS.flatMap((group) =>
+    group.items.flatMap(({ href }) => href ? [href] : []),
+  ));
+  for (const href of enabledRoutes) {
+    await test.step(`Owner can open ${href}`, async () => {
+      const response = await page.goto(href);
+      expect(response?.ok()).toBe(true);
+      expect(new URL(page.url()).pathname).toBe(new URL(href, page.url()).pathname);
+      await expect(page.getByRole("main").getByRole("heading").first()).toBeVisible();
+      await expect(page.getByText("This page couldn't load", { exact: false })).toHaveCount(0);
+    });
   }
   expect(errors).toEqual([]);
 });
