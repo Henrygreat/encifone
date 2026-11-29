@@ -9,6 +9,7 @@ import { signIn } from "next-auth/react";
 import { registerSchema, type RegisterInput } from "@/modules/identity/schemas";
 import { branding } from "@/config/branding";
 import { ProductSignature } from "@/components/product-brand";
+import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -86,6 +87,7 @@ export default function RegisterPage() {
               {isSubmitting ? "Creating organisation…" : "Create organisation"}
             </Button>
           </form>
+          <OAuthButtons registration />
           <p className="mt-4 text-center text-sm text-muted-foreground">
             Already have an account?{" "}
             <Link href="/login" className="font-medium text-primary hover:underline">

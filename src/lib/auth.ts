@@ -1,13 +1,18 @@
 import type { AuthOptions } from "next-auth";
+import type { AdapterAccount } from "next-auth/adapters";
 import { getServerSession } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
+import AzureADProvider from "next-auth/providers/azure-ad";
 import { PrismaAdapter } from "@next-auth/prisma-adapter";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 // Side effect: defaults process.env.NEXTAUTH_URL from APP_URL if unset,
 // before NextAuth's own lazy env read ever runs. Also validates env.
 import { env } from "@/lib/env";
+import { isIdentityProviderEnabled } from "@/config/identity-providers";
+import { writeAuditLog } from "@/core/audit";
+import { limitMagicLinkRequest, magicLinkProvider } from "@/modules/identity/magic-link";
 
 const providers: AuthOptions["providers"] = [
   CredentialsProvider({
@@ -33,17 +38,47 @@ const providers: AuthOptions["providers"] = [
 ];
 
 // Google OAuth is optional in local/dev — only registered when credentials are configured.
-if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
+if (isIdentityProviderEnabled("google")) {
   providers.push(
     GoogleProvider({
-      clientId: process.env.GOOGLE_CLIENT_ID,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+      clientId: process.env.GOOGLE_CLIENT_ID!,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+      checks: ["pkce", "state", "nonce"],
+      profile(profile) {
+        return { id: profile.sub, email: profile.email?.trim().toLowerCase(), name: profile.name, image: null };
+      },
     })
   );
 }
 
+if (isIdentityProviderEnabled("azure-ad")) {
+  providers.push(AzureADProvider({
+    clientId: process.env.MICROSOFT_IDENTITY_CLIENT_ID!,
+    clientSecret: process.env.MICROSOFT_IDENTITY_CLIENT_SECRET!,
+    tenantId: process.env.MICROSOFT_IDENTITY_TENANT_ID!,
+    name: "Microsoft",
+    idToken: true,
+    checks: ["pkce", "state", "nonce"],
+    profile(profile) {
+      return { id: profile.sub, email: profile.email?.trim().toLowerCase() ?? null, name: profile.name, image: null };
+    },
+  }));
+}
+
+const prismaAdapter = PrismaAdapter(prisma);
+const magicLink = magicLinkProvider();
+if (magicLink) providers.push(magicLink);
+
 export const authOptions: AuthOptions = {
-  adapter: PrismaAdapter(prisma),
+  adapter: {
+    ...prismaAdapter,
+    linkAccount: ({ userId, type, provider, providerAccountId }: AdapterAccount) => prisma.$transaction(async (tx) => {
+      const account = await tx.account.create({ data: { userId, type, provider, providerAccountId } });
+      await writeAuditLog({ organisationId: null, actorUserId: userId, action: "identity.provider_linked",
+        resourceType: "Account", resourceId: account.id, metadata: { provider } }, tx);
+      return account;
+    }),
+  },
   // NextAuth v4 otherwise auto-detects `process.env.NEXTAUTH_SECRET`, which
   // this app never sets (our own var is AUTH_SECRET) — passing it
   // explicitly is required, not optional. See docs/DECISION_LOG.md.
@@ -51,7 +86,37 @@ export const authOptions: AuthOptions = {
   session: { strategy: "jwt" },
   pages: { signIn: "/login" },
   providers,
+  logger: {
+    error(code) { console.error("[auth]", code); },
+  },
   callbacks: {
+    async signIn({ account, profile, user, email }) {
+      if (account?.type === "email") {
+        if (!user.email) return false;
+        if (email?.verificationRequest) {
+          try {
+            await limitMagicLinkRequest(user.email);
+            return true;
+          } catch {
+            return false;
+          }
+        }
+        return Boolean((await prisma.user.findUnique({ where: { email: user.email }, select: { emailVerified: true } }))?.emailVerified);
+      }
+      if (account?.type !== "oauth") return true;
+      if (!isIdentityProviderEnabled(account.provider)) return false;
+      if (account.provider === "google") return (profile as { email_verified?: boolean } | undefined)?.email_verified === true;
+      if (account.provider === "azure-ad") {
+        // Entra email is mutable and optional. An unlinked identity must use
+        // the explicit password-confirmed flow instead of registering by email.
+        if ((profile as { tid?: string } | undefined)?.tid !== process.env.MICROSOFT_IDENTITY_TENANT_ID) return false;
+        return Boolean(await prisma.account.findUnique({
+          where: { provider_providerAccountId: { provider: account.provider, providerAccountId: account.providerAccountId } },
+          select: { id: true },
+        }));
+      }
+      return false;
+    },
     async jwt({ token, user }) {
       if (user) {
         token.userId = user.id;
