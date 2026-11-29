@@ -1,5 +1,7 @@
 # Kora resume checkpoint
 
+Current authorised branch is `feature/kora-r3-r7-functional-completion` from master `4d933fc`. Source checkpoint `97fd0e8` implements R3 workspace name and timezone editing in the existing settings page and identity service. See the [current implementation report](recovery/R3_R7_FUNCTIONAL_COMPLETION_REPORT.md) for the exact next task and test evidence. The material below is the previous R1/R2 checkpoint and retains its outstanding release gates.
+
 Current branch `feature/recovery-r1-r2-completion` is based on `7faa1ac`. Run `git log --oneline 7faa1ac..HEAD` for the checkpoint IDs and `git status --short` before continuing.
 
 The current requirements and evidence are in the [matrix](KORA_MASTER_REQUIREMENTS_MATRIX.csv) and [R1/R2 report](recovery/R1_R2_RELEASE_READINESS_REPORT.md). The local work addresses Website Chat setup discovery, social calendar hydration, readiness timeouts, cross-tenant workflow outcome reporting, and a read-only deployment smoke and identity token inventory.
