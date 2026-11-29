@@ -636,7 +636,7 @@ model GrowthSocialAccount {
   organisation       Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
   deliveries         GrowthSocialDelivery[]
 
-  @@unique([organisationId, provider, providerAccountId])
+  @@unique([organisationId, provider, providerAccountId], map: "GrowthSocialAccount_organisationId_provider_providerAccountId_k")
   @@unique([organisationId, id])
 }
 

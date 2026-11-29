@@ -10,7 +10,7 @@ A platform operator registers a Meta app and enables the appropriate Facebook Lo
 4. An organisation settings manager opens **Social Media → Connected accounts**, approves consent, and selects an eligible Page. Repeat for another Page. Reconnect through the same consent flow when expired. Discovery is bounded to the first 100 returned Pages. Connection expiry conservatively tracks the authorising user token expiry.
 5. Use Disconnect locally to erase Kora's stored Page token. Revoke the Meta app grant from Meta's settings if provider-side revocation is also required.
 
-The callback exchanges the code server-side. It shows Page IDs and labels for selection and stores the selected token encrypted. There are no publishing webhooks or scheduled jobs for this adapter. Actual Meta approval, live permissions and reconnect behavior require provider-side testing.
+The callback exchanges the code server-side. It shows Page IDs and labels for selection and stores the selected token encrypted. See the [Social Media integration guide](SOCIAL_MEDIA_INTEGRATION_GUIDE.md) for opt-in text publication through the worker. Actual Meta approval, live permissions and reconnect behavior require provider-side testing.
 
 ## Remaining providers
 

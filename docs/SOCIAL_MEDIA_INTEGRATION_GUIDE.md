@@ -9,7 +9,13 @@
 
 ## Provider prerequisites for future implementations
 
-Provider publishing remains manual in this release. The following prerequisites are provider-side and should be checked when implementing and validating each adapter.
+Facebook Pages supports opt-in text publishing. Other providers retain manual export. The following prerequisites are provider-side and should be checked when implementing and validating each adapter.
+
+### Facebook Page publishing
+
+Apply `20261129100000_growth_social_delivery` and follow the [Meta connection setup](SOCIAL_MEDIA_PROVIDER_SETUP.md). Request `pages_manage_posts` and `pages_read_engagement` through the platform Meta app and enable `FACEBOOK_PUBLISHING_ENABLED=true` for both app and worker. Reconnect each Page so the new consent result can be recorded. Existing discovery-only connections default to publishing disabled. The Graph callback remains `https://kora.encif.com/api/v1/integrations/facebook/callback`. [Official Page Feed requirements](https://developers.facebook.com/docs/graph-api/reference/page/feed/)
+
+Approve a Facebook Pages draft, choose one or more connected Pages and submit an optional UTC time. A blank time queues it for the next worker sweep. Open the draft to view or cancel scheduled destinations. Check the provider link after confirmation. Unknown outcomes require direct review on the Page. Failed, cancelled and unknown destinations are retained and cannot be re-queued on the same draft. Media and analytics remain unavailable.
 
 | Provider | Official access |
 | --- | --- |

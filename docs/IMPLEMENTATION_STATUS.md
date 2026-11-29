@@ -472,3 +472,5 @@ The Phase 6 Growth track has delivered a CRM-backed acquisition overview, dynami
 The [Phase 6.11 report](PHASE_6_11_ENHANCEMENT_REPORT.md) records the calendar and submission report enhancements and their release status.
 
 The [Phase 6.12 implementation report](PHASE_6_12_IMPLEMENTATION_REPORT.md) records the identity, settings and Facebook Page connection checkpoint. Provider publishing and analytics remain pending.
+
+The [Phase 6.13 progress checkpoint](PHASE_6_INTEGRATION_PROGRESS.md) records the Facebook Page delivery worker, GitHub identity, audience editing and integration discovery. Phase 6 remains open.
