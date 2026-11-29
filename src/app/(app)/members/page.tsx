@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,9 @@ interface MemberRow {
 }
 
 interface OrganisationSettings {
+  name: string;
+  timezone: string;
+  canEdit: boolean;
   conversionRequiresContract: boolean;
   conversionRequiresPayment: boolean;
 }
@@ -73,6 +76,7 @@ export default function MembersPage() {
   const [aiModel, setAiModel] = useState("");
   const [aiApiKey, setAiApiKey] = useState("");
   const [aiSaving, setAiSaving] = useState(false);
+  const [profileSaving, setProfileSaving] = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ["memberships"],
@@ -83,7 +87,7 @@ export default function MembersPage() {
     },
   });
 
-  const { data: settings } = useQuery({
+  const { data: settings, isError: settingsError } = useQuery({
     queryKey: ["organisation-settings"],
     queryFn: async (): Promise<OrganisationSettings> => {
       const res = await fetch("/api/v1/organisations/settings");
@@ -163,6 +167,33 @@ export default function MembersPage() {
     }
     await queryClient.invalidateQueries({ queryKey: ["ai-config"] });
     toast.success("API key cleared — falling back to the platform key, if any.");
+  }
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    setProfileSaving(true);
+    try {
+      const response = await fetch("/api/v1/organisations/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: fields.get("name"), timezone: fields.get("timezone") }),
+      });
+      if (!response.ok) {
+        const result = await response.json();
+        toast.error(typeof result.error === "string" ? result.error : "Check the name and use a valid timezone.");
+        return;
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["organisation-settings"] }),
+        queryClient.invalidateQueries({ queryKey: ["organisations", "me"] }),
+      ]);
+      toast.success("Organisation profile saved.");
+    } catch {
+      toast.error("Could not save the organisation profile.");
+    } finally {
+      setProfileSaving(false);
+    }
   }
 
   async function onToggleGate(field: "conversionRequiresContract" | "conversionRequiresPayment", value: boolean) {
@@ -266,6 +297,26 @@ export default function MembersPage() {
         </Dialog>
         }
       />
+
+      <Card>
+        <CardHeader><CardTitle>Organisation profile</CardTitle></CardHeader>
+        <CardContent>
+          {settingsError ? <p role="alert">Could not load the organisation profile.</p> : settings ? (
+            <form key={JSON.stringify([settings.name, settings.timezone])} onSubmit={saveProfile} className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="organisation-name">Organisation name</Label>
+                <Input id="organisation-name" name="name" defaultValue={settings.name} maxLength={160} required readOnly={!settings.canEdit} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="organisation-timezone">Timezone</Label>
+                <Input id="organisation-timezone" name="timezone" defaultValue={settings.timezone} maxLength={100} required readOnly={!settings.canEdit} aria-describedby="timezone-example" />
+                <p id="timezone-example" className="text-sm text-muted-foreground">Use a timezone such as Europe/London.</p>
+              </div>
+              {settings.canEdit && <div><Button type="submit" disabled={profileSaving}>Save organisation profile</Button></div>}
+            </form>
+          ) : <p role="status">Loading organisation profile…</p>}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

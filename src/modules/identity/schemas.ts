@@ -32,9 +32,16 @@ export const createOrganisationSchema = z.object({
 });
 export type CreateOrganisationInput = z.infer<typeof createOrganisationSchema>;
 
-/** Lead-to-client conversion gating (docs/MASTER_ROADMAP.md 2.7) — both
- * optional so a partial update only touches the field actually sent. */
 export const updateOrganisationSettingsSchema = z.object({
+  name: createOrganisationSchema.shape.name.trim().min(1).optional(),
+  timezone: z.string().trim().max(100).regex(/^[a-z][a-z0-9_+/-]*$/i).refine((timezone) => {
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: timezone });
+      return true;
+    } catch {
+      return false;
+    }
+  }, "Enter a valid timezone such as Europe/London.").optional(),
   conversionRequiresContract: z.boolean().optional(),
   conversionRequiresPayment: z.boolean().optional(),
   autoStartOnboarding: z.boolean().optional(),

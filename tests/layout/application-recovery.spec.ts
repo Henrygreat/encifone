@@ -44,6 +44,23 @@ test("an authenticated user can switch workspaces and load core modules without 
   await page.getByRole("menuitem", { name: second }).click();
   await expect(page.getByRole("heading", { name: second })).toBeVisible();
 
+  await page.goto("/members");
+  await expect(page.getByLabel("Organisation name")).toHaveValue(second);
+  const profileUrl = "/api/v1/organisations/settings";
+  expect((await page.request.patch(profileUrl, { data: { timezone: "Invalid/Timezone" } })).status()).toBe(400);
+  const renamed = `${second} renamed`;
+  await page.getByLabel("Organisation name").fill(renamed);
+  await page.getByLabel("Timezone", { exact: true }).fill("Pacific/Auckland");
+  await page.getByRole("button", { name: "Save organisation profile" }).click();
+  await expect(page.getByText("Organisation profile saved.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Organisation name")).toHaveValue(renamed);
+  await expect(page.getByLabel("Timezone", { exact: true })).toHaveValue("Pacific/Auckland");
+  await page.getByRole("button", { name: renamed, exact: true }).click();
+  await page.getByRole("menuitem", { name: workspace, exact: true }).click();
+  await expect(page.getByLabel("Organisation name")).toHaveValue(workspace);
+  expect(await (await page.request.get(profileUrl)).json()).toMatchObject({ name: workspace, timezone: "Europe/London" });
+
   for (const [name, theme] of [
     ["Aurora", "aurora"], ["Professional Dark", "professional-dark"], ["Professional Light", "professional-light"],
   ]) {

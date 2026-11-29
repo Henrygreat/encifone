@@ -239,16 +239,18 @@ export async function getOrganisationSettings(acting: ActiveMembership) {
   if (!roleHasCapability(acting.role, Capability.ORG_VIEW_MEMBERS)) {
     throw new ForbiddenError("You do not have permission to view this organisation's settings.");
   }
-  return prisma.organisation.findUniqueOrThrow({
+  const organisation = await prisma.organisation.findUniqueOrThrow({
     where: { id: acting.organisationId },
     select: {
       id: true,
       name: true,
+      timezone: true,
       conversionRequiresContract: true,
       conversionRequiresPayment: true,
       autoStartOnboarding: true,
     },
   });
+  return { ...organisation, canEdit: roleHasCapability(acting.role, Capability.ORG_UPDATE_SETTINGS) };
 }
 
 /**
@@ -267,6 +269,7 @@ export async function updateOrganisationSettings(acting: ActiveMembership, input
     select: {
       id: true,
       name: true,
+      timezone: true,
       conversionRequiresContract: true,
       conversionRequiresPayment: true,
       autoStartOnboarding: true,
