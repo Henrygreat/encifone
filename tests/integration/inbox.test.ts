@@ -59,6 +59,20 @@ it("verifies Twilio events and prevents duplicate sends and replies after opt-ou
     await Promise.all([1, 2].map(() => recordTwilioWebhook(configured.publicKey, input, signature(input))));
     const [thread] = (await listInbox(staff, { page: 1 })).items;
     expect(thread).toMatchObject({ customerPhone: visitor, unread: 1 });
+    const contactData = { firstName: "SMS", lastName: "Customer", phones: [{ number: visitor, label: "Mobile", isPrimary: true }] };
+    const localContact = await prisma.contact.create({ data: { organisationId: staff.organisationId, ...contactData } });
+    await prisma.contact.create({ data: { organisationId: foreign.organisationId, ...contactData } });
+    const prior = await prisma.inboxConversation.create({
+      data: { organisationId: staff.organisationId, channel: "SMS", customerPhone: visitor, subject: "Prior SMS", status: "ARCHIVED" },
+    });
+    await prisma.inboxConversation.create({
+      data: { organisationId: foreign.organisationId, channel: "SMS", customerPhone: visitor, subject: "Foreign SMS" },
+    });
+    const context = await getInboxConversation(staff, thread.id);
+    expect(context.contact?.id).toBe(localContact.id);
+    expect(context.previous.map(({ id }) => id)).toEqual([prior.id]);
+    await prisma.contact.create({ data: { organisationId: staff.organisationId, ...contactData } });
+    expect((await getInboxConversation(staff, thread.id)).contact).toBeNull();
     const reply = { kind: "OUTBOUND" as const, body: "Support reply", version: thread.version, requestKey: randomUUID() };
     await expect(replyToConversation(foreign, thread.id, reply)).rejects.toThrow(/not found/i);
     const sent = await replyToConversation(staff, thread.id, reply);

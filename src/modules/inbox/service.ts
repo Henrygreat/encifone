@@ -67,11 +67,15 @@ export async function getInboxConversation(acting: ActiveMembership, id: string,
     where: { conversationId: id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 51,
     ...(cursor ? { cursor, skip: 1 } : {}),
   });
-  const email = conversation.customerEmail;
-  const candidates = email && roleHasCapability(acting.role, Capability.CRM_VIEW) ? await prisma.contact.findMany({
+  const { customerEmail: email, customerPhone: phone } = conversation;
+  const crmMatches = [
+    ...(email ? [{ emails: { array_contains: [{ address: email }] } }] : []),
+    ...(phone ? [{ phones: { array_contains: [{ number: phone }] } }] : []),
+  ];
+  const candidates = crmMatches.length && roleHasCapability(acting.role, Capability.CRM_VIEW) ? await prisma.contact.findMany({
     where: {
       organisationId: acting.organisationId, deletedAt: null,
-      emails: { array_contains: [{ address: email }] },
+      OR: crmMatches,
     },
     select: { id: true, firstName: true, lastName: true, companyId: true }, take: 2,
   }) : [];
@@ -79,8 +83,12 @@ export async function getInboxConversation(acting: ActiveMembership, id: string,
   const company = contact?.companyId ? await prisma.company.findFirst({
     where: { id: contact.companyId, organisationId: acting.organisationId, deletedAt: null }, select: { name: true },
   }) : null;
-  const previous = email ? await prisma.inboxConversation.findMany({
-    where: { organisationId: acting.organisationId, customerEmail: email, id: { not: id } },
+  const threadMatches = [
+    ...(email ? [{ customerEmail: email }] : []),
+    ...(phone ? [{ customerPhone: phone }] : []),
+  ];
+  const previous = threadMatches.length ? await prisma.inboxConversation.findMany({
+    where: { organisationId: acting.organisationId, id: { not: id }, OR: threadMatches },
     select: { id: true, subject: true, status: true, updatedAt: true }, orderBy: { updatedAt: "desc" }, take: 8,
   }) : [];
   const organisationId = acting.organisationId;
