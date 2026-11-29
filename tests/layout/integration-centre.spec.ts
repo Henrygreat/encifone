@@ -32,4 +32,24 @@ test("password sign-in preserves organisation access and separates platform sett
   await page.goto("/communications?filter=social");
   await expect(page.getByRole("heading", { name: "Communication Centre" })).toBeVisible();
   await expect(page.getByText("Facebook Pages", { exact: true })).toBeVisible();
+  await page.getByRole("searchbox", { name: "Search integrations" }).fill("Facebook");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByText("Facebook Pages", { exact: true })).toBeVisible();
+  await expect(page.getByText("Instagram", { exact: true })).toHaveCount(0);
+});
+
+test("configured GitHub sign-in requests identity scope with state and PKCE", async ({ page, baseURL }) => {
+  const response = await page.request.get("/api/auth/providers");
+  const providers = await response.json();
+  test.skip(!providers.github, "GitHub test credentials were not configured");
+  await page.route("https://github.com/login/oauth/authorize?*", (route) => route.fulfill({ status: 200, body: "Mock consent screen" }));
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Continue with GitHub" }).click();
+  await expect(page.getByText("Mock consent screen")).toBeVisible();
+  const url = new URL(page.url());
+  expect(url.searchParams.get("scope")).toBe("read:user");
+  expect(url.searchParams.get("redirect_uri")).toBe(new URL("/api/auth/callback/github", baseURL).href);
+  expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+  expect(url.searchParams.get("code_challenge")).toBeTruthy();
+  expect(url.searchParams.get("state")).toBeTruthy();
 });

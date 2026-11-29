@@ -24,7 +24,7 @@ export default async function PlatformIntegrations() {
             <dt>{provider.clientSecret}</dt><dd>{process.env[provider.clientSecret]?.trim() ? "Configured" : "Missing"}</dd>
           </dl>
           <CopyField label="OAuth redirect URL" value={new URL(`/api/auth/callback/${provider.id}`, base).href} />
-          <p className="text-muted-foreground">Scopes: openid, email, profile</p>
+          <p className="text-muted-foreground">Scopes: {provider.id === "github" ? "read:user" : "openid, email, profile"}</p>
         </CardContent>
       </Card>)}
       <Card>

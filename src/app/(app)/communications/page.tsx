@@ -13,6 +13,9 @@ import { identityProviders, isIdentityProviderEnabled } from "@/config/identity-
 import { socialProviders } from "@/config/integration-registry";
 import { isIntegrationOperator } from "@/config/platform-access";
 import { facebookSettings } from "@/modules/growth/facebook-pages";
+import { listSocialAccounts } from "@/modules/growth/social-connections";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
 const categories = {
   email: { label: "Email", icon: Mail },
@@ -30,7 +33,7 @@ const categories = {
 const filters = [
   ["all", "All integrations"], ["connected", "Connected"],
   ...Object.entries(categories).map(([key, item]) => [key, item.label]),
-  ["available", "Available integrations"],
+  ["available", "Available integrations"], ["attention", "Requires attention"],
 ];
 type Provider = {
   name: string;
@@ -51,17 +54,23 @@ const forthcoming: [keyof typeof categories, string[], string][] = [
 const latest = (rows: { lastSyncAt: Date | null }[]) =>
   rows.reduce<Date | null>((date, item) => item.lastSyncAt && (!date || item.lastSyncAt > date) ? item.lastSyncAt : date, null);
 
-export default async function Communications({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
+export default async function Communications({ searchParams }: { searchParams: Promise<{ filter?: string; search?: string }> }) {
   const acting = await requireActiveMembership();
   if (!roleHasCapability(acting.role, Capability.ORG_UPDATE_SETTINGS)) notFound();
-  const { filter = "all" } = await searchParams;
-  const { mailboxes, numbers, widgets, ai, aiActive, metrics } = await getIntegrationOverview(acting);
+  const query = await searchParams;
+  const filter = typeof query.filter === "string" && filters.some(([key]) => key === query.filter) ? query.filter : "all";
+  const search = typeof query.search === "string" ? query.search.trim().slice(0, 100) : "";
+  const [{ mailboxes, numbers, widgets, ai, aiActive, metrics }, socialAccounts] = await Promise.all([
+    getIntegrationOverview(acting), listSocialAccounts(acting),
+  ]);
+  const facebook = socialAccounts.filter((account) => account.provider === "facebook-pages" && !account.disabledAt);
   const providers: Provider[] = [
     { name: "Resend", category: "email", description: "Shared inbox email and delivery tracking.", href: "/communications/manage/resend",
-      state: mailboxes.some((row) => row.enabled && row.lastError) ? "Connection failed" : mailboxes.some((row) => row.enabled) ? "Connected" : "Not connected",
+      state: mailboxes.some((row) => row.enabled && row.lastError) ? "Connection failed" : mailboxes.some((row) => row.enabled && row.lastSyncAt) ? "Connected" : mailboxes.some((row) => row.enabled) ? "Configured · activity unverified" : "Not connected",
       accounts: mailboxes.map((row) => row.address), sync: latest(mailboxes) },
     { name: "Twilio SMS", category: "messaging", description: "Two-way SMS on an existing Twilio number.", href: "/communications/manage/twilio",
-      state: numbers.some((row) => row.enabled) ? "Connected" : "Not connected", accounts: numbers.map((row) => row.number), sync: latest(numbers) },
+      state: numbers.some((row) => row.enabled && row.lastSyncAt) ? "Connected" : numbers.some((row) => row.enabled) ? "Configured · activity unverified" : "Not connected",
+      accounts: numbers.map((row) => row.number), sync: latest(numbers) },
     { name: `${branding.productName} Website Chat`, category: "chat", description: "Embed a chat launcher on your website.", href: "/communications/manage/website-chat",
       state: widgets.some((row) => row.enabled && row.lastConnectedAt) ? "Connected" : widgets.some((row) => row.enabled) || !widgets.length ? "Configuration required" : "Disabled",
       accounts: widgets.map((row) => row.widgetName ?? row.name), sync: latest(widgets.map((row) => ({ lastSyncAt: row.lastConnectedAt }))) },
@@ -72,7 +81,10 @@ export default async function Communications({ searchParams }: { searchParams: P
       ...provider, category: "social",
       ...(provider.name === "Facebook Pages" ? {
         description: "Authorise an existing Page. Manage connections and expiry in Social Media.",
-        href: "/growth/social/accounts", state: facebookSettings() ? "See connected accounts" : "Not configured",
+        href: "/growth/social/accounts",
+        state: !facebookSettings() ? "Configuration required" : facebook.some((account) => account.expiresAt <= new Date()) ? "Reauthorisation required"
+          : facebook.length ? "Connected" : "Ready to connect",
+        accounts: facebook.map((account) => account.label),
       } : { description: "Provider connections and automatic publishing are pending.", state: "Coming soon" }),
     })),
     ...identityProviders.map((provider): Provider => ({
@@ -85,9 +97,11 @@ export default async function Communications({ searchParams }: { searchParams: P
     }] : []),
   ];
   const visible = providers.filter((provider) => {
+    if (search && ![provider.name, provider.description, categories[provider.category].label].join(" ").toLowerCase().includes(search.toLowerCase())) return false;
     if (filter === "connected") return provider.state === "Connected";
-    if (filter === "available") return Boolean(provider.href) && provider.state !== "Connected";
-    return !filters.some(([key]) => key === filter) || filter === "all" || provider.category === filter;
+    if (filter === "available") return ["Available", "Ready to connect", "Not connected"].includes(provider.state);
+    if (filter === "attention") return ["Connection failed", "Reauthorisation required", "Configured · activity unverified"].includes(provider.state);
+    return filter === "all" || provider.category === filter;
   });
   const overview = [
     ["Connected integrations", metrics.providers], ["Active communication channels", metrics.activeChannels],
@@ -105,8 +119,13 @@ export default async function Communications({ searchParams }: { searchParams: P
           </CardContent></Card>
         ))}
       </dl>
+      <form action="/communications" className="flex flex-wrap items-end gap-2">
+        <input type="hidden" name="filter" value={filter} />
+        <label className="grid gap-1 text-sm">Search integrations<Input type="search" name="search" defaultValue={search} maxLength={100} /></label>
+        <Button type="submit" variant="outline">Search</Button>
+      </form>
       <nav className="flex flex-wrap gap-2" aria-label="Filter integrations">
-        {filters.map(([key, label]) => <Link key={key} href={key === "all" ? "/communications" : `/communications?filter=${key}`}
+        {filters.map(([key, label]) => <Link key={key} href={{ pathname: "/communications", query: { filter: key, ...(search && { search }) } }}
           aria-current={filter === key ? "page" : undefined} className={buttonVariants({ variant: filter === key ? "default" : "outline", size: "sm" })}>{label}</Link>)}
       </nav>
       {visible.length === 0 && <p className="text-sm text-muted-foreground">No integrations match this filter.</p>}

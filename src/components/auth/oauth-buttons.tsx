@@ -16,7 +16,7 @@ export function OAuthButtons({ registration = false }: { registration?: boolean 
     void getProviders().then((available) => {
       if (!cancelled) {
         setProviders(Object.values(available ?? {}).filter(({ id, type }) =>
-          type === "oauth" && (id === "google" || (!registration && id === "azure-ad"))));
+          type === "oauth" && (id === "google" || (!registration && ["azure-ad", "github"].includes(id)))));
         setMagicLink(!registration && available?.email?.type === "email");
       }
     }).catch(() => {});

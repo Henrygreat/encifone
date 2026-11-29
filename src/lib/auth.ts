@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
 import AzureADProvider from "next-auth/providers/azure-ad";
+import GitHubProvider from "next-auth/providers/github";
 import { PrismaAdapter } from "@next-auth/prisma-adapter";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
@@ -65,6 +66,22 @@ if (isIdentityProviderEnabled("azure-ad")) {
   }));
 }
 
+if (isIdentityProviderEnabled("github")) {
+  providers.push(GitHubProvider({
+    clientId: process.env.GITHUB_IDENTITY_CLIENT_ID!,
+    clientSecret: process.env.GITHUB_IDENTITY_CLIENT_SECRET!,
+    checks: ["pkce", "state"],
+    authorization: { params: { scope: "read:user" } },
+    userinfo: {
+      url: "https://api.github.com/user",
+      async request({ client, tokens }) { return client.userinfo(tokens.access_token!); },
+    },
+    profile(profile) {
+      return { id: String(profile.id), name: profile.name ?? profile.login, email: null, image: null };
+    },
+  }));
+}
+
 const prismaAdapter = PrismaAdapter(prisma);
 const magicLink = magicLinkProvider();
 if (magicLink) providers.push(magicLink);
@@ -106,10 +123,10 @@ export const authOptions: AuthOptions = {
       if (account?.type !== "oauth") return true;
       if (!isIdentityProviderEnabled(account.provider)) return false;
       if (account.provider === "google") return (profile as { email_verified?: boolean } | undefined)?.email_verified === true;
-      if (account.provider === "azure-ad") {
+      if (account.provider === "azure-ad" || account.provider === "github") {
         // Entra email is mutable and optional. An unlinked identity must use
         // the explicit password-confirmed flow instead of registering by email.
-        if ((profile as { tid?: string } | undefined)?.tid !== process.env.MICROSOFT_IDENTITY_TENANT_ID) return false;
+        if (account.provider === "azure-ad" && (profile as { tid?: string } | undefined)?.tid !== process.env.MICROSOFT_IDENTITY_TENANT_ID) return false;
         return Boolean(await prisma.account.findUnique({
           where: { provider_providerAccountId: { provider: account.provider, providerAccountId: account.providerAccountId } },
           select: { id: true },

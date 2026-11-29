@@ -10,7 +10,7 @@ import { isIdentityProviderEnabled } from "@/config/identity-providers";
 import { issueLinkIntent, linkCookie, linkLifetime } from "@/modules/identity/link-intent";
 
 const change = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("link"), provider: z.enum(["google", "azure-ad"]), password: z.string().min(1).max(200) }),
+  z.object({ action: z.literal("link"), provider: z.enum(["google", "azure-ad", "github"]), password: z.string().min(1).max(200) }),
   z.object({ action: z.literal("unlink"), id: z.cuid(), password: z.string().min(1).max(200) }),
 ]);
 
