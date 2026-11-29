@@ -5,6 +5,7 @@ import type { ActiveMembership } from "@/core/tenancy";
 import { registerOwner } from "@/modules/identity/service";
 import { createProject, getProject } from "@/modules/projects/service";
 import { createWorkflowDefinition, triggerWorkflowExecution } from "@/modules/workflows/service";
+import { executeWorkflowExecution } from "@/modules/workflows/engine";
 import { membershipIdFor } from "../helpers/membership";
 import { createAsset, updateAsset } from "@/modules/assets/service";
 import { createTicket, updateTicket } from "@/modules/helpdesk/service";
@@ -99,6 +100,25 @@ describe("Phase 3 tenant isolation", () => {
     await expect(
       triggerWorkflowExecution(orgB, flow.id, `idem-${randomUUID()}`, { source: "cross-org" })
     ).rejects.toThrow(/workflow not found/i);
+  });
+
+  it("fails a queued status change when the service request belongs to another organisation", async () => {
+    const owner = await freshOrgOwner("WorkflowOwner");
+    const outsider = await freshOrgOwner("WorkflowOutsider");
+    const client = await prisma.client.create({ data: { organisationId: outsider.organisationId, name: "Foreign client" } });
+    const request = await createServiceRequest(outsider, { title: "Foreign request", clientId: client.id });
+    const flow = await createWorkflowDefinition(owner, {
+      name: "Update request status",
+      triggerEvent: "service_request.created",
+      actions: [{ type: "update_service_request_status", params: { serviceRequestId: request.id, status: "RESOLVED" } }],
+    });
+    const execution = await triggerWorkflowExecution(owner, flow.id, randomUUID(), {});
+
+    await expect(executeWorkflowExecution(execution.id)).rejects.toThrow("Service request not found in this organisation.");
+    await expect(prisma.workflowExecution.findUniqueOrThrow({ where: { id: execution.id } }))
+      .resolves.toMatchObject({ status: "FAILED" });
+    await expect(prisma.serviceRequest.findUniqueOrThrow({ where: { id: request.id } }))
+      .resolves.toMatchObject({ status: request.status });
   });
 });
 

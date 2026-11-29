@@ -91,10 +91,11 @@ async function runAction(organisationId: string, executionId: string, payload: R
       const serviceRequestId = typeof action.params?.serviceRequestId === "string" ? action.params.serviceRequestId : null;
       const status = typeof action.params?.status === "string" ? action.params.status : null;
       if (!serviceRequestId || !status) return { skipped: "missing serviceRequestId/status" };
-      await prisma.serviceRequest.updateMany({
+      const result = await prisma.serviceRequest.updateMany({
         where: { id: serviceRequestId, organisationId },
         data: { status: status as never },
       });
+      if (result.count === 0) throw new Error("Service request not found in this organisation.");
       return { serviceRequestId, status };
     }
     default:
