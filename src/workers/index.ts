@@ -8,6 +8,7 @@ import { executeWorkflowExecution } from "@/modules/workflows/engine";
 import { prisma } from "@/lib/prisma";
 import { runScheduledRecurringBilling } from "@/modules/finance/service";
 import { sendDueAppointmentReminders } from "@/modules/inbox/appointments";
+import { runDueSocialDeliveries } from "@/modules/growth/social-delivery";
 
 /**
  * Phase 1 worker process: proves the independent-worker architecture
@@ -23,6 +24,10 @@ const systemQueue = new Queue("system", { connection });
 const systemWorker = new Worker(
   "system",
   async (job) => {
+    if (job.name === "growth.social-deliveries") {
+      await runDueSocialDeliveries();
+      return;
+    }
     if (job.name === "communications.appointment-reminders") {
       await sendDueAppointmentReminders();
       return;
@@ -70,6 +75,8 @@ systemWorker.on("ready", () => {
 
 async function scheduleBilling() {
   try {
+    await systemQueue.upsertJobScheduler("growth-social-deliveries", { every: 60_000 },
+      { name: "growth.social-deliveries", opts: { removeOnComplete: 50, removeOnFail: 100 } });
     await systemQueue.upsertJobScheduler(
       "finance-recurring-billing",
       { every: 15 * 60 * 1000 },

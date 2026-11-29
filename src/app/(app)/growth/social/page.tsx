@@ -13,9 +13,38 @@ import { getSocialDraft, listSocialDrafts, platforms, reviewSocialDraft, saveSoc
 import { SocialCalendar } from "./calendar";
 import { generateContent } from "@/modules/growth/studio";
 import { RateLimitError } from "@/lib/rate-limit";
+import { cancelSocialDelivery, readSocialDeliveries, scheduleSocialDelivery } from "@/modules/growth/social-delivery";
+import { listSocialAccounts } from "@/modules/growth/social-connections";
+import { facebookPublishingEnabled, facebookSettings } from "@/modules/growth/facebook-pages";
 
 const route = "/growth/social";
 const revision = z.coerce.number().int().nonnegative();
+
+async function schedule(form: FormData) {
+  "use server";
+  const acting = await requireActiveMembership();
+  const id = z.cuid().parse(form.get("id"));
+  const destination = `${route}?draft=${id}&result=`;
+  const accounts = z.array(z.cuid()).min(1).max(20).safeParse(form.getAll("account"));
+  const datetime = String(form.get("scheduledAt") ?? "");
+  const at = datetime ? z.iso.datetime().safeParse(datetime + ":00Z").data : new Date().toISOString();
+  if (!at || !accounts.success || (datetime && new Date(at) <= new Date())) redirect(destination + "delivery-invalid");
+  let count: number;
+  try {
+    count = await scheduleSocialDelivery(acting, id, revision.parse(form.get("revision")), accounts.data, new Date(at));
+  } catch (error) {
+    if (error instanceof ValidationError) redirect(destination + "delivery-invalid");
+    throw error;
+  }
+  redirect(destination + (count ? "queued" : "already-queued"));
+}
+
+async function cancelDelivery(form: FormData) {
+  "use server";
+  const id = z.cuid().parse(form.get("id"));
+  const done = await cancelSocialDelivery(await requireActiveMembership(), id, z.cuid().parse(form.get("delivery")));
+  redirect(`${route}?draft=${id}&result=${done ? "cancelled" : "delivery-invalid"}`);
+}
 
 async function generateSocial(form: FormData) {
   "use server";
@@ -119,8 +148,14 @@ export default async function Social({ searchParams }: { searchParams: Promise<{
   const editable = canEdit && !draft?.approvedAt;
   const calendarUrl = `?date=${anchor}&view=${view}&platform=${encodeURIComponent(selectedPlatform)}`;
   const canReview = roleHasCapability(acting.role, Capability.ORG_UPDATE_SETTINGS);
+  const canSchedule = Boolean(draft?.approvedAt && draft.platform === "Facebook Pages" && canReview && facebookPublishingEnabled() && facebookSettings());
+  const [deliveries, allAccounts] = await Promise.all([
+    draft ? readSocialDeliveries(acting, draft.id) : [],
+    canSchedule ? listSocialAccounts(acting) : [],
+  ]);
+  const accounts = allAccounts.filter((account) => account.canPublish && !account.disabledAt && account.expiresAt > new Date());
   return <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
-    <PageHeader title="Social media" description="Plan posts, approve copy and export it for manual publishing."
+    <PageHeader title="Social media" description="Plan content, approve posts and manage publication."
       actions={<>
         {roleHasCapability(acting.role, Capability.ORG_UPDATE_SETTINGS) && <Button asChild variant="outline"><Link href="/growth/social/accounts">Connected accounts</Link></Button>}
         {canEdit && <Button asChild><Link href={calendarUrl + "&compose=1"}>Compose post</Link></Button>}
@@ -154,11 +189,15 @@ export default async function Social({ searchParams }: { searchParams: Promise<{
       {(draft || (editable && query.compose === "1")) && <Card className="min-w-0">
         <CardHeader><CardTitle className="break-words">{draft?.title ?? "Post composer"}</CardTitle></CardHeader>
         <CardContent className="space-y-4">
-          {query.result && <p role="alert" className="text-sm text-destructive">{({
+          {query.result && <p role="status" className="text-sm">{({
             invalid: "Check the draft fields and try again.",
             unavailable: "AI generation is unavailable for this workspace.",
             limited: "Generation limit reached. Try again later.",
             changed: "The draft changed. Review the latest version.",
+            queued: "Delivery queued. Check the publishing history for confirmation.",
+            "already-queued": "These destinations already have delivery records for this draft.",
+            cancelled: "Scheduled delivery cancelled.",
+            "delivery-invalid": "Check the approved draft, Page permissions, token expiry, and publication time.",
           } as Record<string, string>)[query.result]}</p>}
           {editable ? <form key={draft?.id ?? "new"} action={save} className="space-y-3">
             {draft && <><input type="hidden" name="id" value={draft.id} /><input type="hidden" name="revision" value={draft.revision} /></>}
@@ -179,7 +218,29 @@ export default async function Social({ searchParams }: { searchParams: Promise<{
             <Button variant="outline" name="action" value={draft.approvedAt ? "reopen" : "approve"}>{draft.approvedAt ? "Reopen draft" : "Approve for export"}</Button>
           </form>}
           {draft?.approvedAt && <a href={`data:text/plain;charset=utf-8,${encodeURIComponent(draft.body)}`} download="social-post.txt" className="inline-block text-sm underline">Download post copy</a>}
-          <p className="text-sm text-muted-foreground">Planned dates organise drafts. Posts are published manually.</p>
+          {canSchedule && draft && (accounts.length ? <form action={schedule} className="grid gap-3 border-t pt-3">
+            <input type="hidden" name="id" value={draft.id} /><input type="hidden" name="revision" value={draft.revision} />
+            <fieldset className="space-y-2"><legend className="mb-2 text-sm font-medium">Facebook Page destinations</legend>
+              {accounts.map((account) => <Label key={account.id}><input name="account" type="checkbox" value={account.id} /> {account.label}</Label>)}
+            </fieldset>
+            <Label className="grid gap-1">Publish at (UTC, optional)<Input name="scheduledAt" type="datetime-local" /></Label>
+            <p className="text-sm text-muted-foreground">Leave the time blank to queue immediate delivery.</p>
+            <div><Button type="submit">Queue Facebook publication</Button></div>
+          </form> : <p className="text-sm"><Link className="underline" href="/growth/social/accounts">Reconnect a Facebook Page with publishing permission</Link> to queue a post.</p>)}
+          {!!deliveries.length && draft && <section className="space-y-2 border-t pt-3">
+            <h3 className="font-medium">Publishing history</h3>
+            {deliveries.map((delivery) => <div key={delivery.id} className="grid gap-1 rounded border p-2 text-sm">
+              <p className="break-words font-medium">{delivery.account.label} · {delivery.status.toLowerCase()}</p>
+              <p>{delivery.scheduledAt.toISOString().slice(0, 16).replace("T", " ")} UTC</p>
+              {delivery.externalId && <a className="underline" href={`https://www.facebook.com/${encodeURIComponent(delivery.externalId)}`}>View Facebook post</a>}
+              {delivery.failure && <p>{delivery.failure}</p>}
+              {canReview && delivery.status === "SCHEDULED" && <form action={cancelDelivery}>
+                <input type="hidden" name="id" value={draft.id} /><input type="hidden" name="delivery" value={delivery.id} />
+                <Button variant="outline" type="submit">Cancel scheduled delivery</Button>
+              </form>}
+            </div>)}
+          </section>}
+          <p className="text-sm text-muted-foreground">Calendar dates organise drafts. Queue publication separately or use manual export.</p>
         </CardContent>
       </Card>}
       {canEdit && query.compose === "1" && !draft && <Card>

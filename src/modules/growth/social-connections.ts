@@ -15,7 +15,7 @@ export const facebookSelectionCookie = "kora_facebook_selection";
 export const ticket = z.string().regex(/^[a-f0-9]{64}$/);
 const binding = (acting: ActiveMembership) => [acting.organisationId, acting.userId, acting.membershipId].join(":");
 const namespace = (type: string, nonce: string) => `social:facebook:${type}:${nonce}`;
-const selection = z.object({ binding: z.string(), pages: z.array(facebookPage).max(100), expiresAt: z.iso.datetime() });
+const selection = z.object({ binding: z.string(), pages: z.array(facebookPage).max(100), expiresAt: z.iso.datetime(), canPublish: z.boolean().default(false) });
 
 export async function issueFacebookState(acting: ActiveMembership) {
   requireCapability(acting, Capability.ORG_UPDATE_SETTINGS);
@@ -29,7 +29,7 @@ export async function validateFacebookState(acting: ActiveMembership, state: str
   return await redis.getdel(namespace("state", ticket.parse(state))) === binding(acting);
 }
 
-export async function storeFacebookSelection(acting: ActiveMembership, options: Omit<z.infer<typeof selection>, "binding">) {
+export async function storeFacebookSelection(acting: ActiveMembership, options: Omit<z.input<typeof selection>, "binding">) {
   requireCapability(acting, Capability.ORG_UPDATE_SETTINGS);
   const nonce = randomBytes(32).toString("hex");
   await redis.set(namespace("selection", nonce), encryptSecret(JSON.stringify({ ...options, binding: binding(acting) })), "EX", ttl);
@@ -54,7 +54,7 @@ export async function connectFacebookPage(acting: ActiveMembership, nonce: strin
   if (!data || !page || !await redis.getdel(namespace("selection", nonce))) return false;
   const { organisationId, userId } = acting;
   const provider = "facebook-pages";
-  const fields = { label: page.name, encryptedToken: encryptSecret(page.access_token), expiresAt: new Date(data.expiresAt), disabledAt: null };
+  const fields = { label: page.name, encryptedToken: encryptSecret(page.access_token), expiresAt: new Date(data.expiresAt), disabledAt: null, canPublish: data.canPublish };
   await prisma.$transaction(async (tx) => {
     const account = await tx.growthSocialAccount.upsert({
       where: { organisationId_provider_providerAccountId: { organisationId, provider, providerAccountId: page.id } },
@@ -71,7 +71,7 @@ export async function listSocialAccounts(acting: ActiveMembership) {
   requireCapability(acting, Capability.ORG_UPDATE_SETTINGS);
   return prisma.growthSocialAccount.findMany({
     where: { organisationId: acting.organisationId }, orderBy: [{ label: "asc" }, { id: "asc" }],
-    take: 100, select: { id: true, label: true, provider: true, disabledAt: true, expiresAt: true, connectedAt: true },
+    take: 100, select: { id: true, label: true, provider: true, disabledAt: true, expiresAt: true, connectedAt: true, canPublish: true },
   });
 }
 

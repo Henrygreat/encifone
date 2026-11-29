@@ -632,9 +632,12 @@ model GrowthSocialAccount {
   expiresAt          DateTime
   connectedAt        DateTime     @default(now())
   disabledAt         DateTime?
+  canPublish         Boolean      @default(false)
   organisation       Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  deliveries         GrowthSocialDelivery[]
 
   @@unique([organisationId, provider, providerAccountId])
+  @@unique([organisationId, id])
 }
 
 model GrowthSocialDraft {
@@ -648,8 +651,40 @@ model GrowthSocialDraft {
   revision       Int          @default(0)
   createdAt      DateTime     @default(now())
   organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  deliveries     GrowthSocialDelivery[]
 
+  @@unique([organisationId, id])
   @@index([organisationId, plannedDate, id])
+}
+
+enum GrowthSocialDeliveryStatus {
+  SCHEDULED
+  SENDING
+  PUBLISHED
+  FAILED
+  UNKNOWN
+  CANCELLED
+}
+
+model GrowthSocialDelivery {
+  id             String                     @id @default(cuid())
+  organisationId String
+  draftId        String
+  accountId      String
+  draftRevision  Int
+  body           String
+  scheduledAt    DateTime
+  status         GrowthSocialDeliveryStatus @default(SCHEDULED)
+  startedAt      DateTime?
+  finishedAt     DateTime?
+  externalId     String?
+  failure        String?
+  draft          GrowthSocialDraft          @relation(fields: [organisationId, draftId], references: [organisationId, id], onDelete: Cascade)
+  account        GrowthSocialAccount        @relation(fields: [organisationId, accountId], references: [organisationId, id], onDelete: Cascade)
+
+  @@unique([draftId, accountId])
+  @@index([status, scheduledAt, id])
+  @@index([organisationId, draftId])
 }
 
 model GrowthForm {

@@ -71,7 +71,7 @@ export default async function SocialAccounts({ searchParams }: { searchParams: P
     <Card>
       <CardHeader><CardTitle>Facebook Pages</CardTitle></CardHeader>
       <CardContent className="space-y-3">
-        <p className="text-sm text-muted-foreground">Connect a Page that you manage. Use the content calendar to export approved copy for manual publishing.</p>
+        <p className="text-sm text-muted-foreground">Connect a Page you manage. Publishing requires the additional permissions requested when Facebook publishing is enabled.</p>
         {settings ? <form action={connect}><Button type="submit">Connect or reconnect Facebook</Button></form>
           : <p className="text-sm">Not configured. A platform operator must enable the Meta app.</p>}
         {choices.length > 0 && <form action={select} className="flex flex-wrap items-end gap-2">
@@ -91,6 +91,7 @@ export default async function SocialAccounts({ searchParams }: { searchParams: P
         <CardContent className="space-y-3 text-sm">
           <p>{account.disabledAt ? "Disconnected" : !settings ? "Disabled" : account.expiresAt <= new Date() ? "Reconnection required" : "Connected"}</p>
           <p>Last connected <time dateTime={account.connectedAt.toISOString()}>{account.connectedAt.toISOString().slice(0, 10)}</time></p>
+          <p>Publishing permission: {account.canPublish ? "Granted at last connection" : "Requires reauthorisation"}</p>
           {!account.disabledAt && <form action={disconnect}>
             <input type="hidden" name="id" value={account.id} />
             <Button type="submit" variant="outline">Disconnect locally</Button>
