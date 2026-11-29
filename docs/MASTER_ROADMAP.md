@@ -117,6 +117,8 @@ The [Phase 5.1 communications enhancement](PHASE_5_1_CAPSTONE_REPORT.md) adds an
 
 The owner-directed [Growth implementation track](PHASE_6_MARKETING_GROWTH.md) brings portions of Marketing & Lead Gen forward under the Phase 6 brief. The indicative sequence and its existing release criteria remain recorded above. The [Phase 6 completion report](PHASE_6_COMPLETION_REPORT.md) lists the delivered slices and outstanding release gates.
 
+Phase 6.11 adds a calendar and assisted drafting to the manual social workflow and a report for enquiry submissions. The [functional gap analysis](PHASE_6_FUNCTIONAL_GAP_ANALYSIS.md) tracks the broader marketing requirements still open.
+
 ## 4. Assumptions & dependencies (to validate before/at Phase 2)
 
 - **E-signature provider**: an established third-party vendor will be integrated rather than building signature-evidence handling from scratch — vendor choice (and its cost) TBD, pending pricing/API review.

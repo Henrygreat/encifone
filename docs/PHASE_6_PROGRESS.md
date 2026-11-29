@@ -92,3 +92,7 @@ Implementation commit `7bb44c7`.
 Final static validation passed with 134 Vitest tests, TypeScript, the Kora production build and Docker Compose configuration. Prisma applied all 35 migrations on isolated development PostgreSQL and reported no drift. ESLint reported two existing warnings. Browser verification of the new routes remains pending. Resume with channel-specific consent evidence, suppression and unsubscribe before adding a sender or scheduling service.
 
 See the [completion report](PHASE_6_COMPLETION_REPORT.md) for the overall status and release checks.
+
+## 6.11 Functional enhancement checkpoint
+
+Social now has calendar views, drag-to-date rescheduling for unapproved drafts, a planning CSV and access to brand-aware drafting through Content Studio. Form owners can review submission timestamps and recorded UTM values from the forms workspace. The work introduces no migrations, new credentials or provider dispatch. Review the [gap analysis](PHASE_6_FUNCTIONAL_GAP_ANALYSIS.md) and [enhancement report](PHASE_6_11_ENHANCEMENT_REPORT.md) for validation and remaining implementation.
