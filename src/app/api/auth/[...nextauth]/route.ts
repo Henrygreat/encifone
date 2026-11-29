@@ -18,8 +18,11 @@ async function handler(request: NextRequest, context: { params: Promise<{ nextau
       if (Number(request.headers.get("content-length")) > 8192) {
         return NextResponse.json({ url: new URL("/login?error=InvalidInput", env.APP_URL).href }, { status: 413 });
       }
-      const body = await request.clone().formData().catch(() => null);
-      const email = body?.get("email");
+      const copy = request.clone();
+      const contentType = request.headers.get("content-type")?.split(";")[0].trim();
+      const email = contentType === "application/json"
+        ? (await copy.json().catch(() => null))?.email
+        : (await copy.formData().catch(() => null))?.get("email");
       if (typeof email === "string" && email.length <= 254) {
         await checkRateLimit(`staff-login-pair:${source}:${rateLimitIdentity(email)}`, 8, 300, true);
       }

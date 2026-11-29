@@ -65,7 +65,7 @@ export async function checkRateLimit(key: string, limit: number, windowSeconds: 
 /** The caller's best available identity for rate-limiting purposes —
  * prefer the authenticated user/org, fall back to IP for unauthenticated
  * public endpoints. Never the request body (which is untrusted input). */
-export function clientIpFrom(request: Request): string {
+export function clientIpFrom(request: { headers: Pick<Headers, "get"> }): string {
   // The edge must strip and replace this dedicated header. Never accept a
   // client-selected X-Forwarded-For chain as authoritative.
   const header = process.env.TRUSTED_CLIENT_IP_HEADER?.trim().toLowerCase();

@@ -71,7 +71,7 @@ export async function requestDocumentUpload(actor: Actor, clientId: string, inpu
     },
   });
 
-  const uploadUrl = await createUploadUrl(storageKey, input.mimeType);
+  const uploadUrl = await createUploadUrl(storageKey, input.mimeType, input.sizeBytes);
   return { document, uploadUrl };
 }
 

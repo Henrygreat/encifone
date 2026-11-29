@@ -15,9 +15,8 @@ test("staff sign-in is rate limited and recovery endpoints reject foreign origin
   let status = 0;
   let retryAfter: string | undefined;
   for (let i = 0; i < 9; i++) {
-    const response = await page.request.post("/api/auth/callback/credentials", {
-      form: { email, password: "wrong-password", csrfToken: csrf.csrfToken, callbackUrl: baseURL!, json: "true" },
-    });
+    const body = { email, password: "wrong-password", csrfToken: csrf.csrfToken, callbackUrl: baseURL!, json: "true" };
+    const response = await page.request.post("/api/auth/callback/credentials", i % 2 ? { data: body } : { form: body });
     status = response.status();
     retryAfter = response.headers()["retry-after"];
   }

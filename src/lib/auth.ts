@@ -24,7 +24,8 @@ const providers: AuthOptions["providers"] = [
       password: { label: "Password", type: "password" },
     },
     async authorize(credentials) {
-      if (!credentials?.email || credentials.email.length > 254 || !credentials.password || credentials.password.length > 200) return null;
+      if (typeof credentials?.email !== "string" || !credentials.email.length || credentials.email.length > 254 ||
+        typeof credentials.password !== "string" || !credentials.password.length || credentials.password.length > 200) return null;
 
       const user = await prisma.user.findUnique({
         where: { email: credentials.email.trim().toLowerCase() },

@@ -79,9 +79,12 @@ export function buildDocumentStorageKey(organisationId: string, clientId: string
 
 /** A time-limited URL the caller's browser can PUT the file bytes to
  * directly — the app server itself never buffers the file body. */
-export async function createUploadUrl(storageKey: string, mimeType: string): Promise<string> {
-  const command = new PutObjectCommand({ Bucket: bucket(), Key: storageKey, ContentType: mimeType, IfNoneMatch: "*" });
-  return getSignedUrl(getClient(), command, { expiresIn: SIGNED_URL_EXPIRY_SECONDS, signableHeaders: new Set(["if-none-match", "content-type"]) });
+export async function createUploadUrl(storageKey: string, mimeType: string, sizeBytes: number): Promise<string> {
+  const command = new PutObjectCommand({ Bucket: bucket(), Key: storageKey, ContentType: mimeType, ContentLength: sizeBytes, IfNoneMatch: "*" });
+  return getSignedUrl(getClient(), command, {
+    expiresIn: SIGNED_URL_EXPIRY_SECONDS,
+    signableHeaders: new Set(["if-none-match", "content-type", "content-length"]),
+  });
 }
 
 /** A time-limited URL to download/view one object — minted fresh per

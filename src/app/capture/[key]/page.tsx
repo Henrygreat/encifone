@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NotFoundError } from "@/lib/api-errors";
-import { checkRateLimit, RateLimitError } from "@/lib/rate-limit";
+import { checkRateLimit, clientIpFrom, RateLimitError } from "@/lib/rate-limit";
 import { enquiry, getPublishedForm, recordEnquiry, utmField } from "@/modules/growth/forms";
 
 const tracking = ["utm_source", "utm_medium", "utm_campaign"] as const;
@@ -15,7 +15,7 @@ const tracking = ["utm_source", "utm_medium", "utm_campaign"] as const;
 async function submit(key: string, form: FormData) {
   "use server";
   const href = `/capture/${z.uuid().parse(key)}`;
-  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim().slice(0, 64) || "unknown";
+  const ip = clientIpFrom({ headers: await headers() });
   try {
     await checkRateLimit(`growth-form:ip:${ip}`, 20, 300, true);
     await checkRateLimit(`growth-form:form:${key}`, 150, 300, true);

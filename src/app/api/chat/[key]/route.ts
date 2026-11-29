@@ -1,5 +1,5 @@
 import { NotFoundError, ValidationError } from "@/lib/api";
-import { checkRateLimit, clientIpFrom, RateLimitError } from "@/lib/rate-limit";
+import { checkRateLimit, clientIpFrom, RateLimitError, RateLimitUnavailableError } from "@/lib/rate-limit";
 import { chatActionSchema, findPublicWidget, recordWidgetConnection, runChatAction } from "@/modules/inbox/chat";
 
 type Context = { params: Promise<{ key: string }> };
@@ -47,7 +47,8 @@ async function handle(request: Request, context: Context) {
     return Response.json(await runChatAction(widget, input), { headers });
   } catch (error) {
     if (error instanceof NotFoundError) return new Response(null, { status: 404, headers: { Vary: "Origin", "Cache-Control": "no-store" } });
-    if (error instanceof RateLimitError) return Response.json({ error: error.message }, { headers, status: 429 });
+    if (error instanceof RateLimitError) return Response.json({ error: error.message }, { headers: { ...headers, "Retry-After": String(error.retryAfterSeconds) }, status: 429 });
+    if (error instanceof RateLimitUnavailableError) return Response.json({ error: "Chat is temporarily unavailable." }, { headers: { ...headers, "Retry-After": "30" }, status: 503 });
     if (error instanceof ValidationError) return Response.json({ error: error.issues[0] }, { headers, status: 400 });
     return Response.json({ error: "Chat is temporarily unavailable." }, { headers, status: 503 });
   }
