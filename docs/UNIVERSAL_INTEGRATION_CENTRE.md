@@ -1,0 +1,5 @@
+﻿# Universal Integration Centre
+
+Open **Administration → Integrations**. This entry uses the existing Communication Centre at `/communications` and the same organisation settings permission. Communication metrics retain their original meaning. Email, messaging, website chat and AI management stay at their existing destinations. Payment setup links to Finance Settings for eligible users. Authentication cards lead to personal Account Security. Social Media leads to Connected Accounts. Cloud storage, accounting and developer tools are discovery categories with no active adapters in this release.
+
+Platform operators use `/platform/integrations`. Set `PLATFORM_INTEGRATION_ADMIN_USER_IDS` to a comma-separated list of existing internal user IDs through deployment settings. Organisation ownership grants no platform access. The page shows credential presence and callback URLs. Change credentials, provider enable flags and Graph API version in the deployment secret configuration. Provider usage, custom scope management, health polling and webhook administration remain pending.

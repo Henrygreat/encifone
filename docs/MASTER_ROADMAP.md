@@ -119,6 +119,8 @@ The owner-directed [Growth implementation track](PHASE_6_MARKETING_GROWTH.md) br
 
 Phase 6.11 adds a calendar and assisted drafting to the manual social workflow and a report for enquiry submissions. The [functional gap analysis](PHASE_6_FUNCTIONAL_GAP_ANALYSIS.md) tracks the broader marketing requirements still open.
 
+Phase 6.12 adds a deployment-configured identity and integration administration path, password-confirmed account linking, and Facebook Page connections. Additional provider connections, automated publishing and metrics remain open. See the [6.12 implementation report](PHASE_6_12_IMPLEMENTATION_REPORT.md).
+
 ## 4. Assumptions & dependencies (to validate before/at Phase 2)
 
 - **E-signature provider**: an established third-party vendor will be integrated rather than building signature-evidence handling from scratch — vendor choice (and its cost) TBD, pending pricing/API review.

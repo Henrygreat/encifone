@@ -470,3 +470,5 @@ The local `feature/kora-branding` branch extends the existing branding configura
 The Phase 6 Growth track has delivered a CRM-backed acquisition overview, dynamic audiences, campaign authoring, enquiry forms, a lead-scoring workflow action, social planning, content drafting, private portal feedback, enquiry referral attribution and period reporting. Phase 6 remains open. Channel consent, marketing dispatch, journeys, external publishing, landing pages, rewards and full attribution are still pending. See the [Growth checkpoint](PHASE_6_PROGRESS.md) and [completion report](PHASE_6_COMPLETION_REPORT.md).
 
 The [Phase 6.11 report](PHASE_6_11_ENHANCEMENT_REPORT.md) records the calendar and submission report enhancements and their release status.
+
+The [Phase 6.12 implementation report](PHASE_6_12_IMPLEMENTATION_REPORT.md) records the identity, settings and Facebook Page connection checkpoint. Provider publishing and analytics remain pending.
