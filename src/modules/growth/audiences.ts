@@ -15,22 +15,26 @@ const rule = z.discriminatedUnion("field", [
   z.object({ field: z.literal("language"), value }),
   z.object({ field: z.literal("leadSource"), value }),
 ]);
-const definitionSchema = z.object({ match: z.enum(["AND", "OR"]), rules: z.array(rule).min(1).max(4) });
+export const audienceRuleLimit = 12;
+export const definitionSchema = z.object({ match: z.enum(["AND", "OR"]), rules: z.array(rule).min(1).max(audienceRuleLimit) });
 export const audienceSchema = z.object({ name: z.string().trim().min(1).max(80), definition: definitionSchema });
 
-export async function createAudience(acting: ActiveMembership, input: z.infer<typeof audienceSchema>) {
+export async function createAudience(acting: ActiveMembership, input: z.infer<typeof audienceSchema>, id?: string) {
   requireCapability(acting, Capability.CRM_MANAGE);
   const organisationId = acting.organisationId;
   try {
     return await prisma.$transaction(async (tx) => {
-      const audience = await tx.growthAudience.create({ data: { organisationId, ...input } });
-      await writeAuditLog({ organisationId, actorUserId: acting.userId, action: "growth.audience_created", resourceType: "GrowthAudience", resourceId: audience.id }, tx);
+      const audience = id
+        ? await tx.growthAudience.update({ where: { id, organisationId }, data: input })
+        : await tx.growthAudience.create({ data: { organisationId, ...input } });
+      await writeAuditLog({ organisationId, actorUserId: acting.userId, action: id ? "growth.audience_updated" : "growth.audience_created", resourceType: "GrowthAudience", resourceId: audience.id }, tx);
       return audience.id;
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       throw new ValidationError(["An audience with this name already exists."]);
     }
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") throw new NotFoundError("Audience not found.");
     throw error;
   }
 }
@@ -44,12 +48,7 @@ export async function listAudiences(acting: ActiveMembership, page: number) {
   });
 }
 
-export async function previewAudience(acting: ActiveMembership, id: string, page: number) {
-  requireCapability(acting, Capability.CRM_VIEW);
-  const organisationId = acting.organisationId;
-  const audience = await prisma.growthAudience.findUnique({ where: { id, organisationId } });
-  if (!audience) throw new NotFoundError("Audience not found.");
-  const definition = definitionSchema.parse(audience.definition);
+function audienceWhere(organisationId: string, definition: z.infer<typeof definitionSchema>): Prisma.ContactWhereInput {
   const clauses = definition.rules.map((rule): Prisma.ContactWhereInput => {
     switch (rule.field) {
       case "tag": return { tags: { has: rule.value } };
@@ -58,7 +57,21 @@ export async function previewAudience(acting: ActiveMembership, id: string, page
       case "leadSource": return { leadSource: { equals: rule.value, mode: "insensitive" } };
     }
   });
-  const where = { organisationId, deletedAt: null, [definition.match]: clauses };
+  return { organisationId, deletedAt: null, [definition.match]: clauses };
+}
+
+export async function countAudienceMatches(acting: ActiveMembership, definition: z.infer<typeof definitionSchema>) {
+  requireCapability(acting, Capability.CRM_VIEW);
+  return prisma.contact.count({ where: audienceWhere(acting.organisationId, definitionSchema.parse(definition)) });
+}
+
+export async function previewAudience(acting: ActiveMembership, id: string, page: number) {
+  requireCapability(acting, Capability.CRM_VIEW);
+  const organisationId = acting.organisationId;
+  const audience = await prisma.growthAudience.findUnique({ where: { id, organisationId } });
+  if (!audience) throw new NotFoundError("Audience not found.");
+  const definition = definitionSchema.parse(audience.definition);
+  const where = audienceWhere(organisationId, definition);
   const [total, contacts] = await Promise.all([
     prisma.contact.count({ where }),
     prisma.contact.findMany({ where, skip: (page - 1) * 25, take: 25,

@@ -87,6 +87,16 @@ test("an authenticated user can switch workspaces and load core modules without 
   await page.getByLabel("Value 1", { exact: true }).fill("VIP");
   await page.getByRole("button", { name: "Save audience" }).click();
   await expect(page.getByText("VIP contacts · 0 matching contacts")).toBeVisible();
+  await page.getByRole("link", { name: "Edit audience" }).click();
+  await page.getByRole("button", { name: "Add condition" }).click();
+  await page.getByRole("combobox", { name: "Rule 2" }).selectOption("status");
+  await page.getByRole("combobox", { name: "Value 2" }).selectOption("ACTIVE");
+  await page.getByRole("button", { name: "Check matching contacts" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "0 matching contacts" })).toBeVisible();
+  await page.getByRole("button", { name: "Remove rule 1" }).click();
+  await page.getByLabel("Audience name").fill("Active contacts");
+  await page.getByRole("button", { name: "Save audience" }).click();
+  await expect(page.getByText("Active contacts · 0 matching contacts")).toBeVisible();
   for (const [name, theme, width] of [
     ["Aurora", "aurora", 1440], ["Professional Dark", "professional-dark", 768], ["Professional Light", "professional-light", 390],
   ] as const) {
