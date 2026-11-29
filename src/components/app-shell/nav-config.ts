@@ -158,11 +158,11 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Administration",
     module: "admin",
     items: [
-      { label: "Integrations", icon: Plug },
+      { label: "Integrations", href: "/communications", icon: Plug },
       { label: "Templates", icon: LayoutTemplate },
       { label: "Organisation Settings", href: "/members", icon: Settings },
       { label: "Branding", icon: Palette },
-      { label: "Security", icon: Lock },
+      { label: "Account Security", href: "/account/security", icon: Lock },
       { label: "Subscription and Billing", icon: CreditCard },
     ],
   },

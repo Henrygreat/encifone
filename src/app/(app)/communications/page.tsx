@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Bot, CalendarDays, Mail, MessageCircle, Smartphone } from "lucide-react";
+import { Bot, CalendarDays, Cloud, Code2, CreditCard, KeyRound, Mail, Megaphone, MessageCircle, Receipt, Smartphone } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,13 +9,23 @@ import { Capability, roleHasCapability } from "@/core/permissions";
 import { requireActiveMembership } from "@/core/tenancy";
 import { getIntegrationOverview } from "@/modules/inbox/integration-overview";
 import { branding } from "@/config/branding";
+import { identityProviders, isIdentityProviderEnabled } from "@/config/identity-providers";
+import { socialProviders } from "@/config/integration-registry";
+import { isIntegrationOperator } from "@/config/platform-access";
+import { facebookSettings } from "@/modules/growth/facebook-pages";
 
 const categories = {
   email: { label: "Email", icon: Mail },
   messaging: { label: "Messaging", icon: Smartphone },
   chat: { label: "Live chat", icon: MessageCircle },
-  calendar: { label: "Calendar", icon: CalendarDays },
-  ai: { label: "AI", icon: Bot },
+  calendar: { label: "Calendar and meetings", icon: CalendarDays },
+  ai: { label: "Artificial intelligence", icon: Bot },
+  social: { label: "Social media", icon: Megaphone },
+  authentication: { label: "Authentication", icon: KeyRound },
+  payments: { label: "Payments", icon: CreditCard },
+  storage: { label: "Cloud storage", icon: Cloud },
+  accounting: { label: "Accounting", icon: Receipt },
+  developer: { label: "Developer tools", icon: Code2 },
 } as const;
 const filters = [
   ["all", "All integrations"], ["connected", "Connected"],
@@ -30,6 +40,7 @@ type Provider = {
   state: string;
   accounts?: string[];
   sync?: Date | null;
+  documentation?: string;
 };
 const forthcoming: [keyof typeof categories, string[], string][] = [
   ["email", ["Gmail", "Google Workspace", "Microsoft Outlook", "Microsoft 365", "SMTP/IMAP", "Zoho Mail"], "Mailbox synchronisation and replies."],
@@ -57,6 +68,21 @@ export default async function Communications({ searchParams }: { searchParams: P
     { name: "Anthropic", category: "ai", description: "Draft replies and analyse conversations with the existing AI gateway.", href: "/members",
       state: aiActive ? "Connected" : ai.provider === "ANTHROPIC" && !ai.enabled ? "Disabled" : "Configuration required" },
     ...forthcoming.flatMap(([category, names, description]) => names.map((name) => ({ category, name, description, state: "Coming soon" }))),
+    ...socialProviders.map((provider): Provider => ({
+      ...provider, category: "social",
+      ...(provider.name === "Facebook Pages" ? {
+        description: "Authorise an existing Page. Manage connections and expiry in Social Media.",
+        href: "/growth/social/accounts", state: facebookSettings() ? "See connected accounts" : "Not configured",
+      } : { description: "Provider connections and automatic publishing are pending.", state: "Coming soon" }),
+    })),
+    ...identityProviders.map((provider): Provider => ({
+      category: "authentication", name: provider.label,
+      description: "Identity sign-in. Manage your personal connections from Account Security.",
+      href: "/account/security", state: isIdentityProviderEnabled(provider.id) ? "Available" : "Not configured",
+    })),
+    ...(roleHasCapability(acting.role, Capability.FINANCE_VIEW) ? [{
+      name: "Stripe Connect", category: "payments" as const, description: "Manage invoice payment collection in Finance Settings.", href: "/finance-settings", state: "See Finance Settings",
+    }] : []),
   ];
   const visible = providers.filter((provider) => {
     if (filter === "connected") return provider.state === "Connected";
@@ -70,7 +96,8 @@ export default async function Communications({ searchParams }: { searchParams: P
   ] as const;
   return (
     <div className="flex min-w-0 flex-col gap-5 p-4 sm:p-6">
-      <PageHeader title="Communication Centre" description="Connect and manage your business communication channels from one place." />
+      <PageHeader title="Communication Centre" description="Manage organisation integrations and discover available sign-in methods."
+        actions={isIntegrationOperator(acting.userId) && <Link href="/platform/integrations" className={buttonVariants({ variant: "outline" })}>Platform configuration</Link>} />
       <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {overview.map(([label, value]) => (
           <Card key={label}><CardContent className="flex items-center justify-between gap-3 pt-0">
@@ -96,6 +123,7 @@ export default async function Communications({ searchParams }: { searchParams: P
               <CardContent className="flex flex-1 flex-col items-start gap-3">
                 <Badge variant={provider.state === "Connection failed" ? "destructive" : "outline"}>{provider.state}</Badge>
                 <p className="text-sm text-muted-foreground">{provider.description}</p>
+                {provider.documentation && <a href={provider.documentation} className="text-sm underline">Provider documentation</a>}
                 {!!provider.accounts?.length && <p className="break-all text-sm">{provider.accounts.slice(0, 3).join(", ")}{provider.accounts.length > 3 && ` and ${provider.accounts.length - 3} more`}</p>}
                 {provider.sync && <p className="text-sm text-muted-foreground">Last activity <time dateTime={provider.sync.toISOString()}>{provider.sync.toISOString().slice(0, 10)}</time></p>}
                 {provider.href && <Link className={buttonVariants({ variant: "outline", size: "sm", className: "mt-auto" })} href={provider.href}

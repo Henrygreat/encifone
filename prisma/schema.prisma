@@ -78,6 +78,7 @@ model Organisation {
   growthCampaigns GrowthCampaign[]
   growthForms GrowthForm[]
   growthSocialDrafts GrowthSocialDraft[]
+  socialAccounts GrowthSocialAccount[]
   growthContentDrafts GrowthContentDraft[]
   growthBrandVoice GrowthBrandVoice?
   growthFeedback GrowthFeedback[]
@@ -619,6 +620,21 @@ model GrowthContentDraft {
   organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
 
   @@index([organisationId, createdAt, id])
+}
+
+model GrowthSocialAccount {
+  id                 String       @id @default(cuid())
+  organisationId     String
+  provider           String
+  providerAccountId  String
+  label              String
+  encryptedToken     String?
+  expiresAt          DateTime
+  connectedAt        DateTime     @default(now())
+  disabledAt         DateTime?
+  organisation       Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+
+  @@unique([organisationId, provider, providerAccountId])
 }
 
 model GrowthSocialDraft {

@@ -121,7 +121,10 @@ export default async function Social({ searchParams }: { searchParams: Promise<{
   const canReview = roleHasCapability(acting.role, Capability.ORG_UPDATE_SETTINGS);
   return <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
     <PageHeader title="Social media" description="Plan posts, approve copy and export it for manual publishing."
-      actions={canEdit && <Button asChild><Link href={calendarUrl + "&compose=1"}>Compose post</Link></Button>} />
+      actions={<>
+        {roleHasCapability(acting.role, Capability.ORG_UPDATE_SETTINGS) && <Button asChild variant="outline"><Link href="/growth/social/accounts">Connected accounts</Link></Button>}
+        {canEdit && <Button asChild><Link href={calendarUrl + "&compose=1"}>Compose post</Link></Button>}
+      </>} />
     <div className="grid gap-3 sm:grid-cols-3">
       {[["Planned posts shown", visible.length], ["Drafts shown", visible.length - approved], ["Approved for export", approved]].map(([label, value]) =>
         <Card key={label}><CardHeader><CardTitle>{label}</CardTitle></CardHeader><CardContent className="text-2xl font-semibold">{value}</CardContent></Card>)}
