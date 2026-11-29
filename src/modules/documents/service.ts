@@ -5,7 +5,9 @@ import { Capability, ForbiddenError, roleHasCapability } from "@/core/permission
 import type { ActiveMembership } from "@/core/tenancy";
 import type { ActivePortalSession } from "@/modules/portal/auth";
 import { NotFoundError } from "@/lib/api";
-import { buildDocumentStorageKey, createDownloadUrl, createUploadUrl, deleteObject, objectExists } from "@/lib/storage";
+import { ValidationError } from "@/lib/api-errors";
+import { buildDocumentStorageKey, createDownloadUrl, createUploadUrl, deleteObject, objectExists, readObjectPrefix } from "@/lib/storage";
+import { matchesDocumentSignature } from "./signature";
 import { notifyMembership, notifyPortalUser } from "@/modules/notifications/service";
 import type { RequestUploadInput } from "./schemas";
 
@@ -37,7 +39,7 @@ export async function requestDocumentUpload(actor: Actor, clientId: string, inpu
   if (!scope.clientId) {
     // Internal actor — require PORTAL_VIEW at minimum (uploading on a
     // client's behalf is a normal part of managing their onboarding).
-    if (!roleHasCapability((actor as { acting: ActiveMembership }).acting.role, Capability.PORTAL_VIEW)) {
+    if (!roleHasCapability((actor as { acting: ActiveMembership }).acting.role, Capability.PORTAL_MANAGE)) {
       throw new ForbiddenError("You do not have permission to upload documents for this client.");
     }
   }
@@ -78,15 +80,14 @@ export async function requestDocumentUpload(actor: Actor, clientId: string, inpu
  * bare "I'm done" signal alone. */
 export async function confirmDocumentUpload(actor: Actor, documentId: string) {
   const scope = actorScope(actor);
+  if ("acting" in actor && !roleHasCapability(actor.acting.role, Capability.PORTAL_MANAGE)) throw new ForbiddenError();
   const document = await prisma.clientDocument.findFirst({
-    where: { id: documentId, organisationId: scope.organisationId, ...(scope.clientId ? { clientId: scope.clientId } : {}) },
+    where: { id: documentId, organisationId: scope.organisationId, deletedAt: null,
+      ...(scope.clientId ? { clientId: scope.clientId, uploadedByPortalUserId: "portalSession" in actor ? actor.portalSession.portalUserId : undefined } : {}) },
   });
   if (!document) throw new NotFoundError("Document not found.");
 
-  const exists = await objectExists(document.storageKey, document.sizeBytes);
-  if (!exists) {
-    throw new Error("The file was not found in storage — the upload may not have completed. Please try again.");
-  }
+  await validateStoredDocument(document);
 
   if (document.onboardingStepId) {
     const step = await prisma.clientOnboardingStep.findUnique({
@@ -105,6 +106,14 @@ export async function confirmDocumentUpload(actor: Actor, documentId: string) {
   }
 
   return document;
+}
+
+async function validateStoredDocument(document: { storageKey: string; sizeBytes: number; mimeType: string }) {
+  if (document.sizeBytes < 1 || document.sizeBytes > 25 * 1024 * 1024 ||
+    !await objectExists(document.storageKey, document.sizeBytes) ||
+    !matchesDocumentSignature(document.mimeType, await readObjectPrefix(document.storageKey))) {
+    throw new ValidationError(["The uploaded file is missing or does not match its declared type and size."]);
+  }
 }
 
 export async function listClientDocuments(actor: Actor, clientId: string) {
@@ -140,6 +149,7 @@ export async function getDocumentDownloadUrl(actor: Actor, documentId: string) {
     throw new ForbiddenError("You do not have permission to view this document.");
   }
 
+  await validateStoredDocument(document);
   return createDownloadUrl(document.storageKey, document.originalFilename);
 }
 

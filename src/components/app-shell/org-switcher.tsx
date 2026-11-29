@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { ChevronsUpDown, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -33,8 +32,6 @@ interface OrgSummary {
 }
 
 export function OrgSwitcher({ activeOrganisationId }: { activeOrganisationId: string }) {
-  const router = useRouter();
-  const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [newOrgName, setNewOrgName] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -62,7 +59,9 @@ export function OrgSwitcher({ activeOrganisationId }: { activeOrganisationId: st
       toast.error("Could not switch organisation.");
       return;
     }
-    router.refresh();
+    // A document navigation discards both the React Query cache and any
+    // tenant-scoped route payloads from the previous workspace.
+    window.location.reload();
   }
 
   async function createOrganisation() {
@@ -79,7 +78,6 @@ export function OrgSwitcher({ activeOrganisationId }: { activeOrganisationId: st
         toast.error(created.error ?? "Could not create organisation.");
         return;
       }
-      await queryClient.invalidateQueries({ queryKey: ["organisations", "me"] });
       setDialogOpen(false);
       setNewOrgName("");
       await switchTo(created.organisationId);

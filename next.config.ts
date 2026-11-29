@@ -1,6 +1,27 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          { key: "Content-Security-Policy", value: "object-src 'none'; base-uri 'self'" },
+        ],
+      },
+      ...["/login", "/register", "/accept-invite", "/account-recovery", "/account/security", "/portal/login"].map((source) => ({
+        source,
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "object-src 'none'; base-uri 'self'; frame-ancestors 'none'" },
+        ],
+      })),
+    ];
+  },
   // Produces a minimal self-contained server bundle for the Docker image
   // (see Dockerfile) instead of requiring the full node_modules tree.
   output: "standalone",

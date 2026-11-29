@@ -80,8 +80,8 @@ export function buildDocumentStorageKey(organisationId: string, clientId: string
 /** A time-limited URL the caller's browser can PUT the file bytes to
  * directly — the app server itself never buffers the file body. */
 export async function createUploadUrl(storageKey: string, mimeType: string): Promise<string> {
-  const command = new PutObjectCommand({ Bucket: bucket(), Key: storageKey, ContentType: mimeType });
-  return getSignedUrl(getClient(), command, { expiresIn: SIGNED_URL_EXPIRY_SECONDS });
+  const command = new PutObjectCommand({ Bucket: bucket(), Key: storageKey, ContentType: mimeType, IfNoneMatch: "*" });
+  return getSignedUrl(getClient(), command, { expiresIn: SIGNED_URL_EXPIRY_SECONDS, signableHeaders: new Set(["if-none-match", "content-type"]) });
 }
 
 /** A time-limited URL to download/view one object — minted fresh per
@@ -91,8 +91,9 @@ export async function createDownloadUrl(storageKey: string, downloadFilename?: s
   const command = new GetObjectCommand({
     Bucket: bucket(),
     Key: storageKey,
+    ResponseContentType: "application/octet-stream",
     ...(downloadFilename && {
-      ResponseContentDisposition: `attachment; filename="${downloadFilename.replace(/["\r\n]/g, "")}"`,
+      ResponseContentDisposition: `attachment; filename="${downloadFilename.replace(/[^a-zA-Z0-9._ -]/g, "_").slice(0, 150) || "download"}"`,
     }),
   });
   return getSignedUrl(getClient(), command, { expiresIn: SIGNED_URL_EXPIRY_SECONDS });
@@ -112,9 +113,18 @@ export async function objectExists(storageKey: string, expectedSizeBytes?: numbe
     if (expectedSizeBytes != null && result.ContentLength != null) {
       return result.ContentLength === expectedSizeBytes;
     }
-    return true;
+    return expectedSizeBytes == null;
   } catch (error) {
     if (error instanceof NotFound) return false;
     throw error;
   }
+}
+
+export async function readObjectPrefix(storageKey: string): Promise<Uint8Array> {
+  const result = await getClient().send(new GetObjectCommand({ Bucket: bucket(), Key: storageKey, Range: "bytes=0-4095" }));
+  if (!result.Body || !result.ContentLength || result.ContentLength > 4096) {
+    (result.Body as { destroy?: () => void } | undefined)?.destroy?.();
+    return new Uint8Array();
+  }
+  return result.Body.transformToByteArray();
 }

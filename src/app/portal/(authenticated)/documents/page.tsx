@@ -60,7 +60,7 @@ export default function PortalDocumentsPage() {
 
       const uploadRes = await fetch(requestResult.uploadUrl, {
         method: "PUT",
-        headers: { "Content-Type": file.type || "application/octet-stream" },
+        headers: { "Content-Type": file.type || "application/octet-stream", "If-None-Match": "*" },
         body: file,
       });
       if (!uploadRes.ok) {

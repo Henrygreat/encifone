@@ -12,6 +12,7 @@ vi.mock("@/lib/storage", () => ({
   createDownloadUrl: vi.fn(async (key: string) => `https://storage.test.invalid/download/${key}`),
   deleteObject: vi.fn(async () => {}),
   objectExists: vi.fn(async () => true),
+  readObjectPrefix: vi.fn(async () => Buffer.from("%PDF-1.7")),
 }));
 
 import { prisma } from "@/lib/prisma";
@@ -28,6 +29,7 @@ import {
   reviewDocument,
 } from "@/modules/documents/service";
 import { membershipIdFor } from "../helpers/membership";
+import { readObjectPrefix } from "@/lib/storage";
 
 const createdOrgIds: string[] = [];
 const createdUserIds: string[] = [];
@@ -102,6 +104,8 @@ describe("document upload, review, and isolation", () => {
     expect(uploadUrl).toContain(document.storageKey);
     expect(document.status).toBe("PENDING_REVIEW");
 
+    vi.mocked(readObjectPrefix).mockResolvedValueOnce(Buffer.from("<html>"));
+    await expect(confirmDocumentUpload({ portalSession }, document.id)).rejects.toHaveProperty("issues");
     await confirmDocumentUpload({ portalSession }, document.id);
 
     const reviewed = await reviewDocument(acting, document.id, "APPROVE");
