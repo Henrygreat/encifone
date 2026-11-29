@@ -6,7 +6,7 @@ import { checkRateLimit, clientIpFrom } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   try {
-    await checkRateLimit(`portal-accept-invite:${clientIpFrom(request)}`, 20, 300);
+    await checkRateLimit(`portal-accept-invite:${clientIpFrom(request)}`, 20, 300, true);
     const input = await parseJsonBody(request, acceptPortalInviteSchema);
     await acceptClientPortalInvite(input);
     return NextResponse.json({ loggedIn: true });

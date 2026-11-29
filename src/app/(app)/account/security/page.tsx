@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { getServerAuthSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { identityProviders, isIdentityProviderEnabled } from "@/config/identity-providers";
@@ -16,6 +17,7 @@ export default async function AccountSecurity() {
   if (!account) redirect("/login");
   return <div className="space-y-5 p-4 sm:p-6">
     <PageHeader title="Connected sign-in methods" description="Manage the identities you use to sign into your Kora account." />
+    <Link href="/account-recovery?mode=verify" className="text-sm underline">Verify your staff email</Link>
     <p className="text-sm text-muted-foreground">{account.passwordHash ? "Password sign-in is available. Confirm your password before changing another sign-in method." : "Your account uses provider sign-in. Changes currently require a password-backed account."}</p>
     <div className="grid gap-3 sm:grid-cols-2">
       {identityProviders.map((provider) => {

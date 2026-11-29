@@ -14,6 +14,7 @@ import { env } from "@/lib/env";
 import { isIdentityProviderEnabled } from "@/config/identity-providers";
 import { writeAuditLog } from "@/core/audit";
 import { limitMagicLinkRequest, magicLinkProvider } from "@/modules/identity/magic-link";
+import { currentStaffSession } from "@/modules/identity/recovery";
 
 const providers: AuthOptions["providers"] = [
   CredentialsProvider({
@@ -23,17 +24,18 @@ const providers: AuthOptions["providers"] = [
       password: { label: "Password", type: "password" },
     },
     async authorize(credentials) {
-      if (!credentials?.email || !credentials?.password) return null;
+      if (!credentials?.email || credentials.email.length > 254 || !credentials.password || credentials.password.length > 200) return null;
 
       const user = await prisma.user.findUnique({
-        where: { email: credentials.email.toLowerCase() },
+        where: { email: credentials.email.trim().toLowerCase() },
       });
-      if (!user?.passwordHash) return null;
+      const isValid = await bcrypt.compare(credentials.password, user?.passwordHash ?? "$2b$12$ZHF3GTUs2e/h7xtunIUlOuU/pMHxQUsQh/S.eBgQjUKQkrrk3HeUq");
+      if (!user?.passwordHash || !isValid) {
+        console.info("[security]", { event: "staff_credentials_denied" });
+        return null;
+      }
 
-      const isValid = await bcrypt.compare(credentials.password, user.passwordHash);
-      if (!isValid) return null;
-
-      return { id: user.id, email: user.email, name: user.name, image: user.image };
+      return { id: user.id, email: user.email, name: user.name, image: user.image, sessionVersion: user.sessionVersion };
     },
   }),
 ];
@@ -137,18 +139,27 @@ export const authOptions: AuthOptions = {
     async jwt({ token, user }) {
       if (user) {
         token.userId = user.id;
+        const version = (user as { sessionVersion?: number }).sessionVersion;
+        token.authVersion = version ?? (await prisma.user.findUnique({
+          where: { id: user.id }, select: { sessionVersion: true },
+        }))?.sessionVersion;
+      } else if (typeof token.userId === "string" && !await currentStaffSession(token.userId, token.authVersion)) {
+        return {};
       }
       return token;
     },
     async session({ session, token }) {
       if (session.user && token.userId) {
         session.user.id = token.userId as string;
+      } else {
+        return { expires: session.expires };
       }
       return session;
     },
   },
 };
 
-export function getServerAuthSession() {
-  return getServerSession(authOptions);
+export async function getServerAuthSession() {
+  const session = await getServerSession(authOptions);
+  return session?.user?.id ? session : null;
 }

@@ -9,7 +9,7 @@ import { checkRateLimit, clientIpFrom } from "@/lib/rate-limit";
  * public endpoints (public proposal/contract sign/decline). */
 export async function POST(request: Request) {
   try {
-    await checkRateLimit(`portal-login:${clientIpFrom(request)}`, 20, 300);
+    await checkRateLimit(`portal-login:${clientIpFrom(request)}`, 20, 300, true);
     const { email, password } = await parseJsonBody(request, portalLoginSchema);
     await loginPortalUser(email, password);
     return NextResponse.json({ loggedIn: true });

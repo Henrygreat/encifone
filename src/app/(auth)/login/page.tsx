@@ -36,7 +36,8 @@ export default function LoginPage() {
       redirect: false,
     });
     if (result?.error) {
-      setServerError("Invalid email or password.");
+      setServerError(result.status === 429 ? "Too many sign-in attempts. Try again shortly."
+        : result.status === 503 ? "Sign-in is temporarily unavailable." : "Invalid email or password.");
       return;
     }
     // Credentials sign-in changes cookies outside the App Router. A fresh
@@ -71,6 +72,7 @@ export default function LoginPage() {
             </Button>
           </form>
           <OAuthButtons />
+          <Link href="/account-recovery" className="mt-4 block text-center text-sm text-primary underline">Forgot your password?</Link>
           <p className="mt-4 text-center text-sm text-muted-foreground">
             Don&apos;t have an account?{" "}
             <Link href="/register" className="font-medium text-primary hover:underline">
