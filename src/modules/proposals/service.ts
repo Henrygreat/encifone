@@ -252,10 +252,24 @@ export async function getProposalByPublicToken(token: string) {
 
   if (!proposal.viewedAt) {
     const newStatus = proposal.status === ProposalStatus.SENT ? ProposalStatus.VIEWED : proposal.status;
-    await prisma.proposal.update({
-      where: { id: proposal.id },
-      data: { viewedAt: new Date(), status: newStatus },
+    const viewedAt = new Date();
+    const marked = await prisma.proposal.updateMany({
+      where: {
+        id: proposal.id, publicToken: token, deletedAt: null, viewedAt: null, status: proposal.status,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: viewedAt } }],
+      },
+      data: { viewedAt, status: newStatus },
     });
+    if (marked.count === 0) {
+      const current = await prisma.proposal.findFirst({
+        where: { id: proposal.id, publicToken: token, deletedAt: null },
+        select: { status: true, viewedAt: true, expiresAt: true },
+      });
+      if (!current || (current.expiresAt && current.expiresAt <= viewedAt)) {
+        throw new NotFoundError("This proposal link is invalid or has expired.");
+      }
+      return { ...proposal, ...current };
+    }
     await writeAuditLog({
       organisationId: proposal.organisationId,
       actorUserId: null,
@@ -265,7 +279,7 @@ export async function getProposalByPublicToken(token: string) {
     });
     // Return the post-update state — the caller must see the status flip
     // to VIEWED on the very first open, not a stale pre-update snapshot.
-    return { ...proposal, viewedAt: new Date(), status: newStatus };
+    return { ...proposal, viewedAt, status: newStatus };
   }
 
   return proposal;
@@ -275,26 +289,36 @@ export async function getProposalByPublicToken(token: string) {
  * e-signature (no vendor is integrated; see docs/DECISION_LOG.md), just a
  * recorded response. */
 export async function respondToPublicProposal(token: string, response: "ACCEPTED" | "DECLINED") {
-  const proposal = await prisma.proposal.findFirst({ where: { publicToken: token, deletedAt: null } });
-  if (!proposal) throw new NotFoundError("This proposal link is invalid or has expired.");
-  if (proposal.status === ProposalStatus.ACCEPTED || proposal.status === ProposalStatus.DECLINED) {
-    throw new Error("This proposal has already been responded to.");
-  }
-
-  const updated = await prisma.proposal.update({
-    where: { id: proposal.id },
-    data: { status: response, respondedAt: new Date() },
+  return prisma.$transaction(async (tx) => {
+    const respondedAt = new Date();
+    const [updated] = await tx.proposal.updateManyAndReturn({
+      where: {
+        publicToken: token,
+        deletedAt: null,
+        status: { in: [ProposalStatus.SENT, ProposalStatus.VIEWED] },
+        OR: [{ expiresAt: null }, { expiresAt: { gt: respondedAt } }],
+      },
+      data: { status: response, respondedAt },
+    });
+    if (!updated) {
+      const existing = await tx.proposal.findFirst({
+        where: { publicToken: token, deletedAt: null },
+        select: { status: true },
+      });
+      if (existing?.status === ProposalStatus.ACCEPTED || existing?.status === ProposalStatus.DECLINED) {
+        throw new Error("This proposal has already been responded to.");
+      }
+      throw new NotFoundError("This proposal link is invalid or has expired.");
+    }
+    await writeAuditLog({
+      organisationId: updated.organisationId,
+      actorUserId: null,
+      action: response === "ACCEPTED" ? "proposal.accepted" : "proposal.declined",
+      resourceType: "Proposal",
+      resourceId: updated.id,
+    }, tx);
+    return updated;
   });
-
-  await writeAuditLog({
-    organisationId: proposal.organisationId,
-    actorUserId: null,
-    action: response === "ACCEPTED" ? "proposal.accepted" : "proposal.declined",
-    resourceType: "Proposal",
-    resourceId: proposal.id,
-  });
-
-  return updated;
 }
 
 /** Mirrors hasSignedContractForOpportunity (contracts/service.ts) and

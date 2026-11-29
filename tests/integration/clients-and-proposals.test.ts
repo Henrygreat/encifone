@@ -165,4 +165,33 @@ describe("Proposal public-link flow", () => {
   it("rejects an unknown or tampered public token", async () => {
     await expect(getProposalByPublicToken("not-a-real-token")).rejects.toBeInstanceOf(NotFoundError);
   });
+
+  it("rejects responses to draft and expired proposals", async () => {
+    const draft = await createProposal(actingAsOrgAOwner, { title: "Unsent proposal" });
+    const { publicToken } = await ensurePublicLink(actingAsOrgAOwner, draft.id);
+    await expect(respondToPublicProposal(publicToken!, "ACCEPTED")).rejects.toBeInstanceOf(NotFoundError);
+    await updateProposalStatus(actingAsOrgAOwner, draft.id, { status: "SENT" });
+    await prisma.proposal.update({ where: { id: draft.id }, data: { expiresAt: new Date(0) } });
+    await expect(respondToPublicProposal(publicToken!, "ACCEPTED")).rejects.toBeInstanceOf(NotFoundError);
+    await expect(prisma.proposal.findUniqueOrThrow({ where: { id: draft.id } }))
+      .resolves.toMatchObject({ status: "SENT", respondedAt: null });
+  });
+
+  it("records exactly one concurrent response without letting a view overwrite it", async () => {
+    const proposal = await createProposal(actingAsOrgAOwner, { title: "Concurrent proposal" });
+    await updateProposalStatus(actingAsOrgAOwner, proposal.id, { status: "SENT" });
+    const { publicToken } = await ensurePublicLink(actingAsOrgAOwner, proposal.id);
+    const [accepted, declined, viewed] = await Promise.allSettled([
+      respondToPublicProposal(publicToken!, "ACCEPTED"),
+      respondToPublicProposal(publicToken!, "DECLINED"),
+      getProposalByPublicToken(publicToken!),
+    ]);
+    expect(viewed.status).toBe("fulfilled");
+    expect([accepted.status, declined.status].sort()).toEqual(["fulfilled", "rejected"]);
+    await expect(prisma.proposal.findUniqueOrThrow({ where: { id: proposal.id } }))
+      .resolves.toMatchObject({ status: accepted.status === "fulfilled" ? "ACCEPTED" : "DECLINED" });
+    await expect(prisma.auditLog.count({
+      where: { resourceId: proposal.id, action: { in: ["proposal.accepted", "proposal.declined"] } },
+    })).resolves.toBe(1);
+  });
 });
