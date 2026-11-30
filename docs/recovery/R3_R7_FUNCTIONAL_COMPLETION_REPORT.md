@@ -1,5 +1,21 @@
 # R3–R7 functional completion checkpoint
 
+## Continuation from 17af174
+
+| Milestone | Local changes and evidence |
+| --- | --- |
+| R3 | `32dff16` adds signed-in profile editing for display name, phone, job title, language and timezone preferences. Sign-in email is shown read-only. Chromium verifies reload persistence, origin enforcement and rejection of attempts to change the email via the profile API. All three authenticated dashboard layout cases now run. |
+| R4 | `1cb48f4` restricts CRM, sales and client owner responses to the fields required to display owners. The lead list and detail regression checks the exact response shape. |
+| R5 | `5f5aa82` exposes recent article versions, staff request discussion and asset purchase costs and currency. Chromium verified version creation, note persistence and asset purchase cost display. |
+| R6 | `106c44c` asserts the generated invoice PDF embeds a clickable URI for the signed public invoice. Existing payment and revocation integration tests ran. Live Pay Now checkout remains open. |
+| R7 | `1cb48f4` adds staff-controlled Inbox lead capture with permissions, tenant isolation and retry safety. Chromium ran website chat through CRM lead creation. Integration tests cover a foreign request and two concurrent capture attempts. |
+
+Two new additive migrations, `20261129235900_staff_personal_profile` and `20261130095900_inbox_lead_capture`, were applied to isolated PostgreSQL. The existing migration service should apply them before starting a new app revision. There are no new deployment variables or dependencies. A rollback can use the previous application image with the nullable fields retained.
+
+Existing tests now cover more steps in the 35-step programme across isolated fixtures. The connected onboarding journey, remaining R3 personal security/preferences, full R5 workflows and provider-backed mailbox and Stripe acceptance are open. No R3–R7 release gate is closed.
+
+## Earlier checkpoint
+
 Master, origin/master and the remote master matched at `4d933fc` when work began. The consolidated branch includes the R1 invitation and tenant protections. Local implementation is authorised while the production release gates remain open.
 
 Commit `97fd0e8` extends Organisation Settings with workspace name and timezone editing. The settings API validates the timezone and requires the existing organisation settings capability. Queries and updates use the active membership's organisation ID. Changing the workspace name refreshes the switcher. No database migration, environment change or dependency is required.
