@@ -244,6 +244,8 @@ model InboxConversation {
   customerName   String?
   customerEmail  String?
   customerPhone  String?
+  capturedLeadId String? @unique
+  capturedLead   Lead? @relation(fields: [capturedLeadId], references: [id], onDelete: SetNull)
   smsNumberId    String?
   smsNumber      InboxSmsNumber? @relation(fields: [smsNumberId], references: [id], onDelete: SetNull)
   assigneeId     String?
@@ -806,6 +808,7 @@ model Contact {
 }
 
 model Lead {
+  inboxSource InboxConversation?
   growthFormSubmission GrowthFormSubmission?
   id                  String       @id @default(cuid())
   organisationId      String

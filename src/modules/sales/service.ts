@@ -2,7 +2,7 @@ import { OpportunityStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { writeAuditLog } from "@/core/audit";
 import { Capability, ForbiddenError, roleHasCapability } from "@/core/permissions";
-import type { ActiveMembership } from "@/core/tenancy";
+import { recordOwnerSelection, type ActiveMembership } from "@/core/tenancy";
 import { NotFoundError } from "@/lib/api";
 import { attemptGatedConversion } from "@/modules/sales/conversion";
 import type {
@@ -137,7 +137,7 @@ export async function listOpportunities(acting: ActiveMembership, query: ListOpp
       include: {
         company: { select: { id: true, name: true } },
         contact: { select: { id: true, firstName: true, lastName: true } },
-        owner: { include: { user: true } },
+        owner: recordOwnerSelection,
         stage: true,
       },
       orderBy: { [query.sortBy]: query.sortDir },
@@ -158,7 +158,7 @@ export async function getOpportunity(acting: ActiveMembership, id: string) {
     include: {
       company: true,
       contact: true,
-      owner: { include: { user: true } },
+      owner: recordOwnerSelection,
       stage: true,
       pipeline: { include: { stages: { orderBy: { position: "asc" } } } },
       stageHistory: { orderBy: { changedAt: "desc" } },

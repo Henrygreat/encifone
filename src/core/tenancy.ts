@@ -3,6 +3,10 @@ import { MembershipRole, MembershipStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getServerAuthSession } from "@/lib/auth";
 
+export const recordOwnerSelection = {
+  select: { id: true, userId: true, user: { select: { id: true, name: true, email: true, image: true } } },
+} as const;
+
 export const ACTIVE_ORG_COOKIE = "clientos_active_org";
 
 export class UnauthenticatedError extends Error {

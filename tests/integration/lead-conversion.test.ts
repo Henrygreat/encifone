@@ -67,7 +67,7 @@ afterAll(async () => {
 
 describe("Lead tenant isolation", () => {
   it("never returns another organisation's leads", async () => {
-    const leadA = await createLead(actingAsOrgAOwner, { firstName: "Lead", lastName: "A" });
+    const leadA = await createLead(actingAsOrgAOwner, { firstName: "Lead", lastName: "A", ownerId: actingAsOrgAOwner.membershipId });
     const leadB = await createLead(actingAsOrgBOwner, { firstName: "Lead", lastName: "B" });
 
     const orgALeads = await listLeads(actingAsOrgAOwner, {
@@ -78,6 +78,11 @@ describe("Lead tenant isolation", () => {
     });
     expect(orgALeads.items.some((l) => l.id === leadA.id)).toBe(true);
     expect(orgALeads.items.some((l) => l.id === leadB.id)).toBe(false);
+    const listedOwner = orgALeads.items.find((lead) => lead.id === leadA.id)?.owner;
+    expect(Object.keys(listedOwner ?? {}).sort()).toEqual(["id", "user", "userId"]);
+    expect(Object.keys(listedOwner?.user ?? {}).sort()).toEqual(["email", "id", "image", "name"]);
+    const detail = await getLead(actingAsOrgAOwner, leadA.id);
+    expect(detail.owner).toEqual(listedOwner);
 
     await expect(getLead(actingAsOrgBOwner, leadA.id)).rejects.toBeInstanceOf(NotFoundError);
   });

@@ -5,6 +5,7 @@ import { Capability, roleHasCapability } from "@/core/permissions";
 import type { ActiveMembership } from "@/core/tenancy";
 import { NotFoundError, ValidationError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
+import { createLead } from "@/modules/crm/service";
 import { requireCapability } from "@/modules/operations/auth";
 import { sendMailboxReply } from "./email";
 import { sendSmsReply } from "./sms";
@@ -117,6 +118,37 @@ export async function getInboxConversation(acting: ActiveMembership, id: string,
   ]);
   return { conversation, messages: messages.slice(0, 50).reverse(), hasOlder: messages.length > 50, contact, company, previous,
     opportunities, projects, tickets, invoices };
+}
+
+export async function captureInboxLead(acting: ActiveMembership, id: string) {
+  requireCapability(acting, Capability.INBOX_MANAGE);
+  requireCapability(acting, Capability.CRM_MANAGE);
+  return prisma.$transaction(async (tx) => {
+    const [thread] = await tx.$queryRaw<{
+      capturedLeadId: string | null; customerName: string | null; customerEmail: string | null; customerPhone: string | null; channel: string;
+    }[]>`SELECT "capturedLeadId", "customerName", "customerEmail", "customerPhone", "channel"
+      FROM "InboxConversation" WHERE id = ${id} AND "organisationId" = ${acting.organisationId} FOR UPDATE`;
+    if (!thread) throw new NotFoundError("Conversation not found.");
+    if (thread.capturedLeadId) {
+      const existing = await tx.lead.findFirst({
+        where: { id: thread.capturedLeadId, organisationId: acting.organisationId },
+        select: { id: true },
+      });
+      if (!existing) throw new NotFoundError("Lead not found.");
+      return existing;
+    }
+    if (!thread.customerName && !thread.customerEmail && !thread.customerPhone) {
+      throw new ValidationError(["Add contact details before creating a lead from this conversation."]);
+    }
+    const lead = await createLead(acting, {
+      firstName: thread.customerName?.slice(0, 120),
+      email: thread.customerEmail ?? undefined,
+      phone: thread.customerPhone ?? undefined,
+      source: thread.channel === "CHAT" ? "Website chat" : `Inbox ${thread.channel}`,
+    }, tx);
+    await tx.inboxConversation.update({ where: { id, organisationId: acting.organisationId }, data: { capturedLeadId: lead.id } });
+    return { id: lead.id };
+  });
 }
 
 export async function updateInboxConversation(acting: ActiveMembership, id: string, input: z.infer<typeof updateConversationSchema>) {

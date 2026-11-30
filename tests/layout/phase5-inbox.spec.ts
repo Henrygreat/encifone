@@ -61,6 +61,13 @@ test("website visitor and staff exchange messages without exposing internal note
     await page.getByRole("button", { name: "Send message" }).click();
     await expect(customer.getByText(/We can help/)).toBeVisible();
     await expect(customer.getByText(/Private note/)).toHaveCount(0);
+    await page.getByRole("button", { name: "Create CRM lead" }).click();
+    await expect(page.getByRole("link", { name: "Open leads" })).toBeVisible();
+    const leads = await page.request.get("/api/v1/leads");
+    expect(leads.ok()).toBe(true);
+    expect((await leads.json()).items).toContainEqual(expect.objectContaining({
+      firstName: "A website visitor", source: "Website chat",
+    }));
     for (const [theme, width] of [["aurora", 1440], ["professional-dark", 768], ["professional-light", 390]] as const) {
       await page.setViewportSize({ width, height: 900 });
       await page.evaluate((value) => localStorage.setItem("encifone-theme", value), theme);

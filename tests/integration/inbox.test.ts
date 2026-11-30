@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { registerOwner } from "@/modules/identity/service";
 import type { ActiveMembership } from "@/core/tenancy";
 import { findPublicWidget, runChatAction, saveWidget } from "@/modules/inbox/chat";
-import { getInboxConversation, listInbox, replyToConversation, updateInboxConversation } from "@/modules/inbox/service";
+import { captureInboxLead, getInboxConversation, listInbox, replyToConversation, updateInboxConversation } from "@/modules/inbox/service";
 import { membershipIdFor } from "../helpers/membership";
 import { configureMailbox, InvalidMailWebhook, listMailboxes, manageMailbox, receiveMailboxEvent } from "@/modules/inbox/email";
 import { cancelAppointment, listAppointments, saveAppointment, sendDueAppointmentReminders } from "@/modules/inbox/appointments";
@@ -73,6 +73,11 @@ it("verifies Twilio events and prevents duplicate sends and replies after opt-ou
     expect(context.previous.map(({ id }) => id)).toEqual([prior.id]);
     await prisma.contact.create({ data: { organisationId: staff.organisationId, ...contactData } });
     expect((await getInboxConversation(staff, thread.id)).contact).toBeNull();
+    await expect(captureInboxLead(foreign, thread.id)).rejects.toThrow(/not found/i);
+    const [lead, replay] = await Promise.all([captureInboxLead(staff, thread.id), captureInboxLead(staff, thread.id)]);
+    expect(lead.id).toBe(replay.id);
+    await expect(prisma.lead.findUniqueOrThrow({ where: { id: lead.id } }))
+      .resolves.toMatchObject({ organisationId: staff.organisationId, phone: visitor, source: "Inbox SMS" });
     const reply = { kind: "OUTBOUND" as const, body: "Support reply", version: thread.version, requestKey: randomUUID() };
     await expect(replyToConversation(foreign, thread.id, reply)).rejects.toThrow(/not found/i);
     const sent = await replyToConversation(staff, thread.id, reply);

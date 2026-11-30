@@ -17,5 +17,6 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
     select: { id: true, user: { select: { name: true } } },
   }) : [];
   return <InboxWorkspace key={`${acting.organisationId}:${selected?.id ?? ""}`} initial={selected?.id} scope={acting.organisationId} canManage={canManage}
+    canCaptureLead={canManage && roleHasCapability(acting.role, Capability.CRM_MANAGE)}
     canConfigure={roleHasCapability(acting.role, Capability.ORG_UPDATE_SETTINGS)} members={members} />;
 }

@@ -2,7 +2,7 @@ import { ClientLifecycleStage, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { writeAuditLog } from "@/core/audit";
 import { Capability, ForbiddenError, roleHasCapability } from "@/core/permissions";
-import type { ActiveMembership } from "@/core/tenancy";
+import { recordOwnerSelection, type ActiveMembership } from "@/core/tenancy";
 import { NotFoundError } from "@/lib/api";
 import type {
   CreateClientInput,
@@ -42,7 +42,7 @@ export async function listClients(acting: ActiveMembership, query: ListClientsQu
       include: {
         company: { select: { id: true, name: true } },
         primaryContact: { select: { id: true, firstName: true, lastName: true } },
-        owner: { include: { user: true } },
+        owner: recordOwnerSelection,
       },
       orderBy: { [query.sortBy]: query.sortDir },
       skip: (query.page - 1) * query.pageSize,
@@ -69,7 +69,7 @@ export async function getClient(acting: ActiveMembership, id: string) {
     include: {
       company: true,
       primaryContact: true,
-      owner: { include: { user: true } },
+      owner: recordOwnerSelection,
       originatingOpportunity: { include: { stage: true } },
       lifecycleHistory: { orderBy: { changedAt: "desc" } },
     },
@@ -101,7 +101,7 @@ export async function getClient(acting: ActiveMembership, id: string) {
       },
       orderBy: { createdAt: "desc" },
       take: 20,
-      include: { owner: { include: { user: true } } },
+      include: { owner: recordOwnerSelection },
     }),
   ]);
 

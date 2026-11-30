@@ -21,8 +21,8 @@ async function request<T>(path: string): Promise<T> {
   return response.json();
 }
 
-export function InboxWorkspace({ initial, scope, canManage, canConfigure, members }: {
-  initial?: string; scope: string; canManage: boolean; canConfigure: boolean; members: { id: string; user: { name: string | null } }[];
+export function InboxWorkspace({ initial, scope, canManage, canConfigure, canCaptureLead, members }: {
+  initial?: string; scope: string; canManage: boolean; canConfigure: boolean; canCaptureLead: boolean; members: { id: string; user: { name: string | null } }[];
 }) {
   const cache = useQueryClient();
   const [selected, setSelected] = useState(initial ?? "");
@@ -50,10 +50,10 @@ export function InboxWorkspace({ initial, scope, canManage, canConfigure, member
   const data = thread.data;
   const conversation = data?.conversation;
   function open(id: string) { setSelected(id); setBefore(""); setError(""); }
-  async function mutate(method: "PATCH" | "POST", payload: object) {
+  async function mutate(method: "PATCH" | "POST", payload: object, suffix = "") {
     setBusy(true); setError("");
     try {
-      const res = await fetch(`/api/v1/inbox/${selected}`, {
+      const res = await fetch(`/api/v1/inbox/${selected}${suffix}`, {
         method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
       });
       if (!res.ok) {
@@ -172,6 +172,10 @@ export function InboxWorkspace({ initial, scope, canManage, canConfigure, member
               {conversation.customerEmail && <p className="break-all text-muted-foreground">{conversation.customerEmail} Â· unverified sender address</p>}
               {data.contact && <p>CRM contact Â· {data.contact.firstName} {data.contact.lastName}</p>}
               {data.company && <p className="break-words">{data.company.name}</p>}
+              {canCaptureLead && (conversation.capturedLeadId
+                ? <p>Lead created. <Link href="/leads" className="underline">Open leads</Link></p>
+                : (conversation.customerName || conversation.customerEmail || conversation.customerPhone) &&
+                  <Button variant="outline" size="sm" disabled={busy} onClick={() => void mutate("POST", {}, "/lead")}>Create CRM lead</Button>)}
               {Boolean(data.opportunities.length) && <div><p className="font-medium">Open opportunities</p>{data.opportunities.map((item) => <p key={item.id}>{item.name}</p>)}</div>}
               {Boolean(data.projects.length) && <div><p className="font-medium">Active projects</p>{data.projects.map((item) => <p key={item.id}>{item.name}</p>)}</div>}
               {Boolean(data.tickets.length) && <div><p className="font-medium">Support tickets</p>{data.tickets.map((item) => <p key={item.id}>{item.reference} Â· {item.subject}</p>)}</div>}

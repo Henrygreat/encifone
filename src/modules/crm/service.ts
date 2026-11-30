@@ -2,7 +2,7 @@ import { CompanyStatus, ContactStatus, LeadStatus, Prisma } from "@prisma/client
 import { prisma } from "@/lib/prisma";
 import { writeAuditLog } from "@/core/audit";
 import { Capability, ForbiddenError, roleHasCapability } from "@/core/permissions";
-import type { ActiveMembership } from "@/core/tenancy";
+import { recordOwnerSelection, type ActiveMembership } from "@/core/tenancy";
 import { NotFoundError } from "@/lib/api";
 import { calculateLeadScore } from "@/modules/intelligence/lead-scoring";
 import { parseCsv, toCsvRow } from "@/lib/csv";
@@ -85,7 +85,7 @@ export async function listContacts(acting: ActiveMembership, query: ListContacts
   const [items, total] = await Promise.all([
     prisma.contact.findMany({
       where,
-      include: { company: { select: { id: true, name: true } }, owner: { include: { user: true } } },
+      include: { company: { select: { id: true, name: true } }, owner: recordOwnerSelection },
       orderBy: { [query.sortBy]: query.sortDir },
       skip: (query.page - 1) * query.pageSize,
       take: query.pageSize,
@@ -101,7 +101,7 @@ export async function getContact(acting: ActiveMembership, id: string) {
 
   const contact = await prisma.contact.findFirst({
     where: { id, organisationId: acting.organisationId },
-    include: { company: true, owner: { include: { user: true } } },
+    include: { company: true, owner: recordOwnerSelection },
   });
   if (!contact) throw new NotFoundError("Contact not found.");
   return contact;
@@ -245,7 +245,7 @@ export async function listCompanies(acting: ActiveMembership, query: ListCompani
     prisma.company.findMany({
       where,
       include: {
-        owner: { include: { user: true } },
+        owner: recordOwnerSelection,
         _count: { select: { contacts: true, opportunities: true } },
       },
       orderBy: { [query.sortBy]: query.sortDir },
@@ -264,7 +264,7 @@ export async function getCompany(acting: ActiveMembership, id: string) {
   const company = await prisma.company.findFirst({
     where: { id, organisationId: acting.organisationId },
     include: {
-      owner: { include: { user: true } },
+      owner: recordOwnerSelection,
       contacts: { where: { deletedAt: null }, orderBy: { createdAt: "desc" }, take: 25 },
       opportunities: { where: { deletedAt: null }, orderBy: { createdAt: "desc" }, take: 25 },
     },
@@ -407,7 +407,7 @@ export async function listLeads(acting: ActiveMembership, query: ListLeadsQuery)
   const [items, total] = await Promise.all([
     prisma.lead.findMany({
       where,
-      include: { owner: { include: { user: true } }, company: { select: { id: true, name: true } } },
+      include: { owner: recordOwnerSelection, company: { select: { id: true, name: true } } },
       orderBy: { [query.sortBy]: query.sortDir },
       skip: (query.page - 1) * query.pageSize,
       take: query.pageSize,
@@ -424,7 +424,7 @@ export async function getLead(acting: ActiveMembership, id: string) {
   const lead = await prisma.lead.findFirst({
     where: { id, organisationId: acting.organisationId },
     include: {
-      owner: { include: { user: true } },
+      owner: recordOwnerSelection,
       company: true,
       contact: true,
       ownershipHistory: { orderBy: { changedAt: "desc" } },
@@ -434,7 +434,7 @@ export async function getLead(acting: ActiveMembership, id: string) {
   return lead;
 }
 
-export async function createLead(acting: ActiveMembership, input: CreateLeadInput) {
+export async function createLead(acting: ActiveMembership, input: CreateLeadInput, db: Prisma.TransactionClient = prisma) {
   requireCapability(acting, Capability.CRM_MANAGE);
 
   if (input.ownerId) {
@@ -455,7 +455,7 @@ export async function createLead(acting: ActiveMembership, input: CreateLeadInpu
     createdAt: now,
   });
 
-  const lead = await prisma.lead.create({
+  const lead = await db.lead.create({
     data: {
       organisationId: acting.organisationId,
       firstName: input.firstName,
@@ -483,7 +483,7 @@ export async function createLead(acting: ActiveMembership, input: CreateLeadInpu
     action: "lead.created",
     resourceType: "Lead",
     resourceId: lead.id,
-  });
+  }, db);
 
   return lead;
 }
