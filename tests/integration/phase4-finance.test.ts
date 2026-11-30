@@ -6,7 +6,7 @@ import { registerOwner } from "@/modules/identity/service";
 import { createProject } from "@/modules/projects/service";
 import {
   acceptPortalEstimate, createCreditNote, createEstimate, createInvoice, createRetainer, createSubscription, finaliseInvoice,
-  generatePortalInvoicePdf, getFinanceDocumentOptions, getFinancialForecast, getFinancialMetrics, getInvoice,
+  generateInvoicePdf, generatePortalInvoicePdf, getFinanceDocumentOptions, getFinancialForecast, getFinancialMetrics, getInvoice,
   listFinancePayments, listPortalEstimates, listPortalInvoices, logRetainerUsage, recordInvoicePayment, runRecurringBilling, updateEstimate,
 } from "@/modules/finance/service";
 import { membershipIdFor } from "../helpers/membership";
@@ -165,6 +165,11 @@ describe("Phase 4 finance", () => {
     await changeInvoicePublicLink(staff, draft.id, true);
     const getToken = async () => new URL(getInvoicePublicUrl(await getInvoice(staff, draft.id))!).pathname.split("/").at(-1)!;
     const first = await getToken();
+    const pdf = (await generateInvoicePdf(staff, draft.id)).toString("latin1");
+    const publicUrl = getInvoicePublicUrl(await getInvoice(staff, draft.id));
+    expect(pdf).toContain("/Subtype /Link");
+    expect(pdf).toContain(`/URI (${publicUrl})`);
+    await expect(generateInvoicePdf(other, draft.id)).rejects.toThrow(/invoice not found/i);
     const publicInvoice = await getPublicInvoice(first);
     expect(publicInvoice.documentSnapshot).toMatchObject({ settings: { template: "corporate", prefix: "INV-", legalName: "Original legal identity" } });
     expect(publicInvoice).not.toHaveProperty("id");
