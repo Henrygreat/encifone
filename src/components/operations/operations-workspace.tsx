@@ -74,7 +74,37 @@ export function OperationsWorkspace(props: Props) {
     queryFn: () => request<{ categories: Option[] }>("/api/v1/knowledge/categories"),
     enabled: canView && fields.some(([, , kind]) => kind === "categories"),
   });
+  const hasHistory = noun === "article" || noun === "request";
+  const details = useQuery({
+    queryKey: ["operations-detail", organisationId, endpoint, selected?.id],
+    queryFn: () => request<{
+      versions?: { id: string; versionNumber: number; createdAt: string; title: string }[];
+      comments?: { id: string; body: string; isInternal: boolean; createdAt: string }[];
+    }>(endpoint + "/" + selected?.id),
+    enabled: canView && hasHistory && selected !== null,
+  });
   const current = editor === "new" ? null : editor;
+
+  async function addComment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected) return;
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    setError("");
+    setSaving(true);
+    try {
+      await request(endpoint + "/" + selected.id + "/comments", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body: data.get("comment"), isInternal: data.has("isInternal") }),
+      });
+      form.reset();
+      await details.refetch();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not add comment.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -87,7 +117,7 @@ export function OperationsWorkspace(props: Props) {
       const value = String(form.get(name) ?? "").trim();
       if (kind === "checkbox") payload[name] = form.has(name);
       else if (kind === "tags") payload[name] = value.split(",").map((tag) => tag.trim()).filter(Boolean);
-      else if (value) payload[name] = kind === "datetime-local" ? new Date(value).toISOString() : value;
+      else if (value) payload[name] = kind === "datetime-local" ? new Date(value).toISOString() : kind === "number" ? Number(value) : value;
       else if (current && ["text", "textarea"].includes(kind)) payload[name] = "";
     }
     setSaving(true);
@@ -138,7 +168,7 @@ export function OperationsWorkspace(props: Props) {
             {initial && !selectedOptions?.some((option) => option.id === initial) && <option value={initial}>Current selection</option>}
             {selectedOptions?.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
           </select>
-          : <Input name={name} type={kind === "date" || kind === "datetime-local" ? kind : "text"} required={required}
+          : <Input name={name} type={["date", "datetime-local", "number"].includes(kind) ? kind : "text"} min={kind === "number" ? 0 : undefined} required={required}
             defaultValue={kind === "date" ? initial.slice(0, 10) : kind === "datetime-local" && initial
               ? new Date(new Date(initial).getTime() - new Date(initial).getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : initial} />}
       </label>
@@ -188,6 +218,25 @@ export function OperationsWorkspace(props: Props) {
                 </div>;
               })}
             </dl>
+            {hasHistory && <section className="space-y-3 border-t pt-3">
+              <h3 className="font-medium">{noun === "article" ? "Recent versions" : "Discussion"}</h3>
+              {details.isPending && <p role="status">Loading history…</p>}
+              {details.isError && <p role="alert">History could not be loaded.</p>}
+              {details.data?.versions?.map((version) => <p key={version.id} className="text-sm">
+                Version {version.versionNumber} · {version.title} · {version.createdAt.slice(0, 10)}
+              </p>)}
+              {details.data?.comments?.length === 0 && <p className="text-sm text-muted-foreground">No comments yet.</p>}
+              {details.data?.comments?.map((comment) => <div key={comment.id} className="rounded-md border p-3">
+                <p className="text-xs text-muted-foreground">{comment.isInternal ? "Internal note" : "Client-visible comment"} · {comment.createdAt.slice(0, 10)}</p>
+                <p className="whitespace-pre-wrap">{comment.body}</p>
+              </div>)}
+              {noun === "request" && canManage && <form onSubmit={addComment} className="space-y-2">
+                <label className="grid gap-1 text-sm">Comment<textarea name="comment" required maxLength={4000} rows={3} className={control} /></label>
+                <label className="flex items-center gap-2 text-sm"><input name="isInternal" type="checkbox" defaultChecked /> Internal note</label>
+                <Button disabled={saving}>Add comment</Button>
+              </form>}
+              {error && <p role="alert">{error}</p>}
+            </section>}
             <Button variant="outline" onClick={() => setSelected(null)}>Close details</Button>
           </CardContent>
         </Card>}
@@ -222,7 +271,7 @@ export function OperationsWorkspace(props: Props) {
                     <p className="text-sm text-muted-foreground">{[...columns.slice(1).map((column) => display(row, column)), label(display(row, "status"))].filter(Boolean).join(" · ")}</p>
                   </div>
                   <div className="flex gap-2">
-                    <Button variant="outline" onClick={() => { setEditor(null); setCategoryEditor(false); setSelected(row); }}>View<span className="sr-only"> {display(row, columns[0])}</span></Button>
+                    <Button variant="outline" onClick={() => { setEditor(null); setCategoryEditor(false); setError(""); setSelected(row); }}>View<span className="sr-only"> {display(row, columns[0])}</span></Button>
                     {canManage && <Button variant="outline" onClick={() => open(row)}>Edit<span className="sr-only"> {display(row, columns[0])}</span></Button>}
                   </div>
                 </li>)}

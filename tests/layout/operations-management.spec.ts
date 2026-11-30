@@ -22,7 +22,7 @@ test("operations modules provide working management even in an empty tenant", as
     { route: "/knowledge-base", noun: "article", caption: "Title", name: "Hardware checklist",
       values: { "URL slug": "hardware-checklist", "Article content": "Inspect all equipment." }, status: "PUBLISHED" },
     { route: "/assets", noun: "asset", caption: "Name", name: "Setup laptop",
-      values: { "Asset reference": "SET-001", "Asset type": "IT hardware" }, status: "MAINTENANCE" },
+      values: { "Asset reference": "SET-001", "Asset type": "IT hardware", "Purchase cost (minor units)": "12345", "Currency code": "GBP" }, status: "MAINTENANCE" },
     { route: "/service-requests", noun: "request", caption: "Title", name: "Equipment setup",
       values: { Description: "Install the approved equipment." }, status: "TRIAGED" },
     { route: "/helpdesk", noun: "ticket", caption: "Subject", name: "Equipment fault",
@@ -39,6 +39,7 @@ test("operations modules provide working management even in an empty tenant", as
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText("Record created.")).toBeVisible();
     await page.getByRole("button", { name: `Edit ${entry.name}` }).click();
+    if (entry.noun === "article") await page.getByLabel("Article content").fill("Updated equipment checklist.");
     await page.getByRole("combobox", { name: "Status", exact: true }).first().selectOption(entry.status);
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText("Changes saved.")).toBeVisible();
@@ -46,6 +47,20 @@ test("operations modules provide working management even in an empty tenant", as
     await expect(page.getByRole("listitem").filter({ hasText: entry.name })).toContainText(entry.status.toLowerCase());
     await page.getByRole("button", { name: `View ${entry.name}` }).click();
     await expect(page.getByRole("button", { name: "Close details" })).toBeVisible();
+    if (entry.noun === "article") {
+      await expect(page.getByText(/Version 2 · Hardware checklist/)).toBeVisible();
+      await expect(page.getByText(/Version 1 · Hardware checklist/)).toBeVisible();
+    }
+    if (entry.noun === "asset") await expect(page.getByText("12345", { exact: true })).toBeVisible();
+    if (entry.noun === "request") {
+      await page.getByLabel("Comment", { exact: true }).fill("Coordinate installation with staff.");
+      await page.getByRole("button", { name: "Add comment" }).click();
+      await expect(page.getByText("Coordinate installation with staff.", { exact: true })).toBeVisible();
+      await page.reload();
+      await page.getByRole("button", { name: `View ${entry.name}` }).click();
+      await expect(page.getByText("Coordinate installation with staff.", { exact: true })).toBeVisible();
+      await expect(page.getByText(/Internal note ·/)).toBeVisible();
+    }
   }
   await page.goto("/resource-planning");
   await expect(page.getByText("Billable hours", { exact: true })).toBeVisible();

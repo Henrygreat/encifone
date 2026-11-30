@@ -25,6 +25,8 @@ export default async function Page() {
         ["clientId","Client","clients"],
         ["location","Location","text"],
         ["purchaseDate","Purchase date","date"],
+        ["purchaseCostMinor","Purchase cost (minor units)","number"],
+        ["currency","Currency code","text"],
         ["warrantyUntil","Warranty expires","date"],
         ["renewalDate","Renewal date","date"],
       ]}

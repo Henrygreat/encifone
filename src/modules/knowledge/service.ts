@@ -71,6 +71,22 @@ export async function listKnowledgeArticles(acting: ActiveMembership, query: Lis
   return { items, total, page: query.page, pageSize: query.pageSize, totalPages: Math.ceil(total / query.pageSize) || 1 };
 }
 
+export async function listKnowledgeArticleVersions(acting: ActiveMembership, id: string) {
+  requireCapability(acting, Capability.KNOWLEDGE_VIEW);
+  const article = await prisma.knowledgeArticle.findFirst({
+    where: { id, organisationId: acting.organisationId },
+    select: {
+      versions: {
+        orderBy: { versionNumber: "desc" },
+        take: 30,
+        select: { id: true, versionNumber: true, title: true, createdAt: true },
+      },
+    },
+  });
+  if (!article) throw new NotFoundError("Knowledge article not found.");
+  return article.versions;
+}
+
 async function assertLinkedRecords(organisationId: string, input: Partial<CreateArticleInput>) {
   if (input.categoryId && !await prisma.knowledgeCategory.findFirst({ where: { id: input.categoryId, organisationId }, select: { id: true } })) {
     throw new NotFoundError("Knowledge category not found.");
