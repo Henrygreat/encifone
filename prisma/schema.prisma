@@ -61,6 +61,10 @@ model User {
   email         String    @unique
   emailVerified DateTime?
   image         String?
+  phone         String?
+  jobTitle      String?
+  language      String?
+  timezone      String?
   // Null for users who have only ever authenticated via OAuth.
   passwordHash  String?
   sessionVersion Int       @default(0)

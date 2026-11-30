@@ -160,5 +160,26 @@ test("an authenticated user can switch workspaces and load core modules without 
       await expect(page.getByText("This page couldn't load", { exact: false })).toHaveCount(0);
     });
   }
+  await page.goto("/account/security");
+  const personalProfileUrl = "/api/v1/account/profile";
+  const origin = new URL(page.url()).origin;
+  expect((await page.request.patch(personalProfileUrl, { headers: { origin: "https://foreign.example" }, data: {} })).status()).toBe(403);
+  expect((await page.request.patch(personalProfileUrl, {
+    headers: { origin }, data: { name: "Changed", phone: "", jobTitle: "", language: "", timezone: "", email: "other@example.test" },
+  })).status()).toBe(400);
+  await page.getByLabel("Display name").fill("Updated Reviewer");
+  await page.getByLabel("Phone", { exact: true }).fill("+44 20 1234 1234");
+  await page.getByLabel("Job title").fill("Delivery manager");
+  await page.getByLabel("Preferred language").fill("en-gb");
+  await page.getByLabel("Preferred timezone").fill("Pacific/Auckland");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByText("Profile saved.", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Display name")).toHaveValue("Updated Reviewer");
+  await expect(page.getByLabel("Phone", { exact: true })).toHaveValue("+44 20 1234 1234");
+  await expect(page.getByLabel("Job title")).toHaveValue("Delivery manager");
+  await expect(page.getByLabel("Preferred language")).toHaveValue("en-GB");
+  await expect(page.getByLabel("Preferred timezone")).toHaveValue("Pacific/Auckland");
+  await expect(page.getByLabel("Sign-in email")).toHaveValue(email);
   expect(errors).toEqual([]);
 });

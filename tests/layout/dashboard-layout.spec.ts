@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 
 type Theme = "aurora" | "professional-dark" | "professional-light";
 
@@ -10,10 +11,23 @@ test.describe("Dashboard layout regression", () => {
     test(`no horizontal overflow and equalized key row heights in ${theme}`, async ({ page }) => {
       await page.setViewportSize(desktopViewport);
       await page.addInitScript((value) => localStorage.setItem("encifone-theme", value), theme);
-      await page.goto("/dashboard", { waitUntil: "networkidle" });
-
-      const redirectedToAuth = page.url().includes("/login");
-      test.skip(redirectedToAuth, "Authenticated dashboard session required for layout regression checks.");
+      await page.goto("/login");
+      expect(["localhost", "127.0.0.1", "[::1]"]).toContain(new URL(page.url()).hostname);
+      const id = randomUUID();
+      const email = `dashboard-${id}@test.clientos.invalid`;
+      const password = "Local-dashboard-test-pass1";
+      const workspace = `Dashboard ${id.slice(0, 8)}`;
+      const registration = await page.request.post("/api/v1/auth/register", { data: {
+        name: "Dashboard reviewer", email, password, organisationName: workspace,
+      } });
+      expect(registration.status()).toBe(201);
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password").fill(password);
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
+      await expect(page).toHaveURL(/\/dashboard$/);
+      await expect(page.getByRole("heading", { name: workspace })).toBeVisible();
+      await expect(page.locator("html")).toHaveClass(new RegExp(theme));
+      await page.evaluate(() => document.fonts.ready);
 
       const overflow = await page.evaluate(() => {
         const root = document.documentElement;
