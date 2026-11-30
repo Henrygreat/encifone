@@ -26,7 +26,7 @@ test("work management preserves real project and task changes across refresh and
   const organisation = await register(page, "Delivery reviewer");
   const sidebar = (name: string) => page.getByRole("link", { name, exact: true }).first();
   await sidebar("Projects").click();
-  await expect(page.getByRole("heading", { name: "Projects records" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Project records" })).toBeVisible();
   await expect(page.getByText("No projects yet.")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("projects-empty.png"), fullPage: true });
   await page.getByRole("button", { name: "New Project", exact: true }).click();
@@ -62,7 +62,7 @@ test("work management preserves real project and task changes across refresh and
   await expect(sidebar("Service rollout updated")).toBeVisible();
 
   await sidebar("Tasks").click();
-  await expect(page.getByRole("heading", { name: "Tasks records" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Task records" })).toBeVisible();
   await page.getByRole("button", { name: "New Task", exact: true }).click();
   await page.getByLabel("Task title").fill("Standalone handoff");
   await page.getByRole("button", { name: "Save task" }).click();
@@ -145,6 +145,23 @@ test("work management preserves real project and task changes across refresh and
   expect((await page.request.post("/api/v1/work-attachments", {
     data: { kind: "tasks", id: taskId, label: "External link", url: "https://example.com/file" },
   })).status()).toBe(404);
+
+  await page.getByRole("button", { name: empty, exact: true }).click();
+  await page.getByRole("menuitem", { name: organisation, exact: true }).click();
+  await expect(page.getByRole("button", { name: organisation, exact: true })).toBeVisible();
+  await sidebar("Projects").click();
+  await page.getByLabel("Search projects").fill("No matching delivery");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page.getByText("No projects match these filters.")).toBeVisible();
+  await page.goto(projectPath);
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page.getByRole("button", { name: "Archive project" }).click();
+  await expect(page).toHaveURL(/\/projects$/);
+  await page.reload();
+  await expect(page.getByText("No projects yet.")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+  await page.screenshot({ path: testInfo.outputPath("projects-mobile.png"), fullPage: true });
 });
 
 test("read-only sales members can open workspaces and cannot mutate their records", async ({ page, baseURL }) => {

@@ -1,5 +1,7 @@
 # Recovery progress
 
+The [frontend module remediation](KORA_FRONTEND_MODULE_REMEDIATION.md) records implementation `10a2bec`, the Work Management route investigation and authenticated Chromium evidence on `feature/kora-r3-r7-functional-completion`. Production revision and remaining module acceptance are open.
+
 The [R3–R7 report](R3_R7_FUNCTIONAL_COMPLETION_REPORT.md) now records additional local implementation in all five milestones. Their acceptance journeys and release gates remain open.
 
 The [R3–R7 implementation checkpoint](R3_R7_FUNCTIONAL_COMPLETION_REPORT.md) records the first R3 profile changes and test results. R1 and R2 production evidence remains open.

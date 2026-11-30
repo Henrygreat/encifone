@@ -207,16 +207,16 @@ export function WorkWorkspace({ kind, id, organisationId, canView, canManage, ca
     {canView && editing && <WorkEditor key={row?.id ?? "new"} {...{ project, row, members, options, busy }}
       onCancel={() => setEditing(false)} onSave={(data) => void mutate(id ? detailUrl : endpoint, id ? "PATCH" : "POST", data, () => setEditing(false))} />}
     {canView && !id && <>
-      <section aria-label={title + " summary"} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <section aria-label={title + " summary"} className="grid grid-cols-3 gap-2 sm:gap-3">
         {[
           ["Matching " + title.toLowerCase(), records.data?.total],
           ["In progress", counts?.[project ? "ACTIVE" : "IN_PROGRESS"] ?? (counts && 0)],
           ["Completed", counts?.[finished] ?? (counts && 0)],
-        ].map(([label, value]) => <Card key={label}><CardContent className="p-4">
+        ].map(([label, value]) => <Card key={label} className="py-0"><CardContent className="p-3 sm:p-4">
           <p className="text-sm text-muted-foreground">{label}</p><p className="text-2xl font-semibold">{value ?? "—"}</p>
         </CardContent></Card>)}
       </section>
-      <DetailSection title={title + " records"}>
+      <DetailSection title={project ? "Project records" : "Task records"}>
         <form className="grid items-end gap-2 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
