@@ -26,14 +26,27 @@ export const createTaskSchema = z.object({
   dueDate: z.coerce.date().optional(),
   estimatedMinutes: z.number().int().min(0).optional(),
   approvalRequired: z.boolean().optional(),
+  recurrenceRule: z.enum(["DAILY", "WEEKLY"]).nullable().optional(),
   assigneeIds: z.array(z.string().cuid()).default([]),
   labels: z.array(z.string().trim().min(1).max(40)).default([]),
 });
 
 export const updateTaskSchema = createTaskSchema.partial().extend({
+  projectId: z.string().cuid().nullable().optional(),
+  parentTaskId: z.never().optional(),
+  startDate: z.coerce.date().nullable().optional(),
+  dueDate: z.coerce.date().nullable().optional(),
+  assigneeIds: z.array(z.string().cuid()).optional(),
+  labels: z.array(z.string().trim().min(1).max(40)).optional(),
   actualMinutes: z.number().int().min(0).optional(),
   blockedReason: z.string().trim().max(2000).optional(),
 });
+
+export const taskDetailActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("comment"), body: z.string().trim().min(1).max(4000) }),
+  z.object({ action: z.literal("checklist"), label: z.string().trim().min(1).max(200) }),
+  z.object({ action: z.literal("toggle"), id: z.string().cuid(), isDone: z.boolean() }),
+]);
 
 export type ListTasksQuery = z.infer<typeof listTasksQuerySchema>;
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;

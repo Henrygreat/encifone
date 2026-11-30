@@ -74,7 +74,8 @@ export function OperationsWorkspace(props: Props) {
     queryFn: () => request<{ categories: Option[] }>("/api/v1/knowledge/categories"),
     enabled: canView && fields.some(([, , kind]) => kind === "categories"),
   });
-  const hasHistory = noun === "article" || noun === "request";
+  const hasDiscussion = noun === "request" || noun === "ticket";
+  const hasHistory = noun === "article" || hasDiscussion;
   const details = useQuery({
     queryKey: ["operations-detail", organisationId, endpoint, selected?.id],
     queryFn: () => request<{
@@ -230,7 +231,7 @@ export function OperationsWorkspace(props: Props) {
                 <p className="text-xs text-muted-foreground">{comment.isInternal ? "Internal note" : "Client-visible comment"} · {comment.createdAt.slice(0, 10)}</p>
                 <p className="whitespace-pre-wrap">{comment.body}</p>
               </div>)}
-              {noun === "request" && canManage && <form onSubmit={addComment} className="space-y-2">
+              {hasDiscussion && canManage && <form onSubmit={addComment} className="space-y-2">
                 <label className="grid gap-1 text-sm">Comment<textarea name="comment" required maxLength={4000} rows={3} className={control} /></label>
                 <label className="flex items-center gap-2 text-sm"><input name="isInternal" type="checkbox" defaultChecked /> Internal note</label>
                 <Button disabled={saving}>Add comment</Button>

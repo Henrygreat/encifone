@@ -99,7 +99,7 @@ export default function ServiceCataloguePage() {
   const [priceDialogItem, setPriceDialogItem] = useState<ServiceItemRow | null>(null);
   const [historyItemId, setHistoryItemId] = useState<string | null>(null);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["service-items", debouncedSearch],
     queryFn: async (): Promise<ServiceItemListResponse> => {
       const params = new URLSearchParams({ pageSize: "100" });
@@ -247,6 +247,11 @@ export default function ServiceCataloguePage() {
             {Array.from({ length: 5 }).map((_, i) => (
               <Skeleton key={i} className="h-10 w-full" />
             ))}
+          </div>
+        ) : isError ? (
+          <div role="alert" className="flex flex-wrap items-center gap-2 p-4">
+            The service catalogue could not be loaded.
+            <Button variant="outline" onClick={() => void refetch()}>Retry</Button>
           </div>
         ) : !data || data.items.length === 0 ? (
           <BentoEmptyState

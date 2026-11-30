@@ -7,6 +7,18 @@ import { prisma } from "@/lib/prisma";
 import { requireCapability } from "@/modules/operations/auth";
 import type { CreateProjectInput, ListProjectsQuery, UpdateProjectInput } from "./schemas";
 
+async function assertProjectLinks(organisationId: string, input: UpdateProjectInput) {
+  const checks = await Promise.all([
+    input.clientId ? prisma.client.findFirst({ where: { id: input.clientId, organisationId, deletedAt: null } }) : undefined,
+    input.companyId && prisma.company.findFirst({ where: { id: input.companyId, organisationId } }),
+    input.primaryContactId && prisma.contact.findFirst({ where: { id: input.primaryContactId, organisationId } }),
+    input.sourceProposalId && prisma.proposal.findFirst({ where: { id: input.sourceProposalId, organisationId } }),
+    input.sourceContractId && prisma.contract.findFirst({ where: { id: input.sourceContractId, organisationId } }),
+    input.sourceServiceItemId && prisma.serviceItem.findFirst({ where: { id: input.sourceServiceItemId, organisationId } }),
+  ]);
+  if (checks.includes(null)) throw new NotFoundError("A linked record was not found.");
+}
+
 async function assertMembershipInOrg(organisationId: string, membershipId: string) {
   const member = await prisma.membership.findFirst({ where: { id: membershipId, organisationId } });
   if (!member) throw new NotFoundError("Team member not found.");
@@ -33,7 +45,7 @@ export async function listProjects(acting: ActiveMembership, query: ListProjects
       : {}),
   };
 
-  const [items, total] = await Promise.all([
+  const [items, counts] = await Promise.all([
     prisma.project.findMany({
       where,
       include: {
@@ -45,12 +57,24 @@ export async function listProjects(acting: ActiveMembership, query: ListProjects
       skip: (query.page - 1) * query.pageSize,
       take: query.pageSize,
     }),
-    prisma.project.count({ where }),
+    prisma.project.groupBy({ by: ["status"], where, _count: { _all: true } }),
   ]);
+  const total = counts.reduce((sum, item) => sum + item._count._all, 0);
+  const taskCounts = items.length ? await prisma.task.groupBy({
+    by: ["projectId", "status"],
+    where: { organisationId: acting.organisationId, deletedAt: null, projectId: { in: items.map(({ id }) => id) } },
+    _count: { _all: true },
+  }) : [];
 
   return {
-    items,
+    items: items.map((item) => {
+      const groups = taskCounts.filter(({ projectId }) => projectId === item.id);
+      const taskTotal = groups.reduce((sum, group) => sum + group._count._all, 0);
+      const completed = groups.find(({ status }) => status === "DONE")?._count._all ?? 0;
+      return { ...item, progressPercent: progress(taskTotal, completed) };
+    }),
     total,
+    countsByStatus: Object.fromEntries(counts.map((item) => [item.status, item._count._all])),
     page: query.page,
     pageSize: query.pageSize,
     totalPages: Math.ceil(total / query.pageSize) || 1,
@@ -70,18 +94,31 @@ export async function getProject(acting: ActiveMembership, id: string) {
       members: {
         include: { membership: { select: { id: true, user: { select: { name: true, email: true } }, role: true } } },
       },
-      milestones: { orderBy: { dueDate: "asc" } },
+      milestones: { where: { organisationId: acting.organisationId }, orderBy: { dueDate: "asc" } },
+      attachments: { where: { organisationId: acting.organisationId }, select: { id: true, label: true, url: true }, orderBy: { createdAt: "desc" } },
+      tasks: {
+        where: { organisationId: acting.organisationId, deletedAt: null },
+        select: { id: true, title: true, status: true },
+        orderBy: { createdAt: "desc" },
+      },
+      timeEntries: {
+        where: { organisationId: acting.organisationId, membershipId: acting.membershipId },
+        select: { id: true, minutes: true, workDate: true },
+        orderBy: { workDate: "desc" },
+      },
       risksIssues: { orderBy: { createdAt: "desc" } },
       notes: { orderBy: { createdAt: "desc" }, take: 50 },
       _count: { select: { tasks: true, serviceRequests: true, timeEntries: true } },
     },
   });
   if (!project) throw new NotFoundError("Project not found.");
-  return project;
+  const completed = project.tasks.filter(({ status }) => status === "DONE").length;
+  return { ...project, progressPercent: progress(project.tasks.length, completed) };
 }
 
 export async function createProject(acting: ActiveMembership, input: CreateProjectInput) {
   requireCapability(acting, Capability.PROJECT_MANAGE);
+  await assertProjectLinks(acting.organisationId, input);
 
   if (input.projectManagerId) await assertMembershipInOrg(acting.organisationId, input.projectManagerId);
   for (const memberId of input.memberIds) await assertMembershipInOrg(acting.organisationId, memberId);
@@ -135,6 +172,7 @@ export async function createProject(acting: ActiveMembership, input: CreateProje
 export async function updateProject(acting: ActiveMembership, id: string, input: UpdateProjectInput) {
   requireCapability(acting, Capability.PROJECT_MANAGE);
   await assertProjectInOrg(acting.organisationId, id);
+  await assertProjectLinks(acting.organisationId, input);
 
   if (input.projectManagerId) await assertMembershipInOrg(acting.organisationId, input.projectManagerId);
   if (input.memberIds) {
@@ -169,6 +207,12 @@ export async function updateProject(acting: ActiveMembership, id: string, input:
   return project;
 }
 
+export async function addMilestone(acting: ActiveMembership, projectId: string, input: { title: string; dueDate?: Date }) {
+  requireCapability(acting, Capability.PROJECT_MANAGE);
+  await assertProjectInOrg(acting.organisationId, projectId);
+  return prisma.projectMilestone.create({ data: { organisationId: acting.organisationId, projectId, ...input } });
+}
+
 export async function archiveProject(acting: ActiveMembership, id: string) {
   requireCapability(acting, Capability.PROJECT_MANAGE);
   await assertProjectInOrg(acting.organisationId, id);
@@ -195,7 +239,11 @@ export async function recomputeProjectProgress(projectId: string) {
     prisma.task.count({ where: { projectId, status: "DONE", deletedAt: null } }),
   ]);
 
-  const progressPercent = total === 0 ? 0 : Math.round((completed / total) * 100);
+  const progressPercent = progress(total, completed);
   await prisma.project.update({ where: { id: projectId }, data: { progressPercent } });
   return progressPercent;
+}
+
+function progress(total: number, completed: number) {
+  return total ? Math.round((completed / total) * 100) : 0;
 }

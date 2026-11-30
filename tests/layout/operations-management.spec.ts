@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 
-test("operations modules provide working management even in an empty tenant", async ({ page }) => {
+test("operations modules provide working management even in an empty tenant", async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   const email = `operations-${randomUUID()}@test.clientos.invalid`;
   const password = "Local-operations-test-pass1";
@@ -52,7 +52,7 @@ test("operations modules provide working management even in an empty tenant", as
       await expect(page.getByText(/Version 1 · Hardware checklist/)).toBeVisible();
     }
     if (entry.noun === "asset") await expect(page.getByText("12345", { exact: true })).toBeVisible();
-    if (entry.noun === "request") {
+    if (entry.noun === "request" || entry.noun === "ticket") {
       await page.getByLabel("Comment", { exact: true }).fill("Coordinate installation with staff.");
       await page.getByRole("button", { name: "Add comment" }).click();
       await expect(page.getByText("Coordinate installation with staff.", { exact: true })).toBeVisible();
@@ -61,8 +61,34 @@ test("operations modules provide working management even in an empty tenant", as
       await expect(page.getByText("Coordinate installation with staff.", { exact: true })).toBeVisible();
       await expect(page.getByText(/Internal note ·/)).toBeVisible();
     }
+    await page.screenshot({ path: testInfo.outputPath(entry.noun + ".png"), fullPage: true });
   }
+  await page.goto("/workflows");
+  await expect(page.getByText("No workflows yet.")).toBeVisible();
+  await page.getByRole("button", { name: "New workflow" }).click();
+  await page.getByLabel("Workflow name").fill("Prepare operations follow-up");
+  await page.getByLabel("Trigger event").fill("manual");
+  await page.getByLabel("Task title").fill("Review setup");
+  await page.getByRole("button", { name: "Save workflow" }).click();
+  await page.getByRole("button", { name: "Edit Prepare operations follow-up" }).click();
+  await page.getByLabel("Workflow name").fill("Review operations follow-up");
+  await page.getByRole("button", { name: "Save workflow" }).click();
+  await expect(page.getByText("Review operations follow-up", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Review operations follow-up", { exact: true })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("workflows.png"), fullPage: true });
+  await page.goto("/service-catalogue");
+  await expect(page.getByText("No services in your catalogue yet")).toBeVisible();
+  await page.getByRole("button", { name: "New service" }).first().click();
+  await page.getByLabel("Name", { exact: true }).fill("Operations review");
+  await page.getByLabel("Unit price (GBP)").fill("100");
+  await page.getByRole("button", { name: "Add service", exact: true }).click();
+  await expect(page.getByRole("row").filter({ hasText: "Operations review" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("row").filter({ hasText: "Operations review" })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("service-catalogue.png"), fullPage: true });
   await page.goto("/resource-planning");
   await expect(page.getByText("Billable hours", { exact: true })).toBeVisible();
   await expect(page.getByText("0.0", { exact: true })).toHaveCount(2);
+  await page.screenshot({ path: testInfo.outputPath("resource-planning.png"), fullPage: true });
 });

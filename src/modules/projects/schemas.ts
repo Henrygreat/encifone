@@ -36,7 +36,19 @@ export const createProjectSchema = z.object({
   memberIds: z.array(z.string().cuid()).default([]),
 });
 
-export const updateProjectSchema = createProjectSchema.partial();
+export const updateProjectSchema = createProjectSchema.partial().extend({
+  clientId: z.string().cuid().nullable().optional(),
+  projectManagerId: z.string().cuid().nullable().optional(),
+  startDate: z.coerce.date().nullable().optional(),
+  dueDate: z.coerce.date().nullable().optional(),
+  budgetMinor: z.number().int().min(0).max(2147483647).nullable().optional(),
+  memberIds: z.array(z.string().cuid()).optional(),
+});
+
+export const milestoneSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  dueDate: z.coerce.date().optional(),
+});
 
 export type ListProjectsQuery = z.infer<typeof listProjectsQuerySchema>;
 export type CreateProjectInput = z.infer<typeof createProjectSchema>;
