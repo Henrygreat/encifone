@@ -1,5 +1,7 @@
 # Kora resume checkpoint
 
+R6 invoice record management commit `944a13d` adds authorised draft deletion, an archived invoice view, explicit test drafts and status-aware invoice actions. The report records local tests and the migration required for a future authorised release. [R6 invoice record management](recovery/R6_INVOICE_RECORD_MANAGEMENT.md)
+
 Current remediation on `feature/kora-r3-r7-functional-completion` starts at local source commit `10a2bec`. Authenticated Chromium exercised Projects and Tasks against PostgreSQL and Redis, and an independent browser sweep checked all enabled navigation routes. The remediation report records the remaining work, including the Growth audience reset and the open production revision check. The attachment link migration was applied only to the local database. [Frontend module remediation](recovery/KORA_FRONTEND_MODULE_REMEDIATION.md)
 
 Current branch `feature/kora-r3-r7-functional-completion` has source checkpoint `1cb48f4`. The latest [implementation report](recovery/R3_R7_FUNCTIONAL_COMPLETION_REPORT.md) and [test results](recovery/R3_R7_TEST_RESULTS.md) cover personal settings, the authenticated three-theme dashboard fixture, operations details, invoice PDF links and inbox-to-CRM lead capture. Next local task is to add the missing CRM-to-onboarding acceptance segment in one isolated tenant using the existing lead conversion, proposal, contract and portal routes. Keep the live Stripe and mailbox checks distinct from the local journey. Before changes, check the working tree and confirm the isolated database URL.

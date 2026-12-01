@@ -1,5 +1,7 @@
 # R3–R7 functional completion checkpoint
 
+R6 now covers draft deletion, archive and restore, test invoice isolation and reporting verification. [R6 invoice record management](R6_INVOICE_RECORD_MANAGEMENT.md)
+
 ## Continuation from 17af174
 
 | Milestone | Local changes and evidence |
