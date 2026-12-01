@@ -222,6 +222,7 @@ export async function snapshotInvoiceDocument(
 }
 
 interface InvoiceDocumentSource {
+  isTest?: boolean;
   purchaseOrderReference?: string | null;
   customerReference?: string | null;
   documentSnapshot: Prisma.JsonValue;
@@ -263,7 +264,7 @@ export async function invoiceDocumentData(
     logo: config.logoBase64
       ? Buffer.from(config.logoBase64, "base64")
       : undefined,
-    title: "Invoice",
+    title: invoice.isTest ? "Test invoice" : "Invoice",
     reference:
       invoice.invoiceNumber === null
         ? undefined
@@ -317,11 +318,13 @@ export async function invoiceDocumentData(
         ? [{ label: "Payments received", minor: -invoice.amountPaidMinor }]
         : []),
       ...(credits ? [{ label: "Credits applied", minor: -credits }] : []),
-      { label: "Outstanding balance", minor: invoice.balanceDueMinor },
+      ...(invoice.invoiceNumber !== null
+        ? [{ label: "Outstanding balance", minor: invoice.status === "VOID" ? 0 : invoice.balanceDueMinor }]
+        : []),
     ],
     notes: [
       config.notes ?? "",
-      ...(invoice.invoiceNumber !== null && invoice.balanceDueMinor
+      ...(invoice.invoiceNumber !== null && invoice.status !== "VOID" && invoice.balanceDueMinor
         ? [config.paymentInstructions ?? ""]
         : []),
     ],

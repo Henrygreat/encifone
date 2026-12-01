@@ -8,16 +8,16 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/ui/page-header";
-import { InvoicePaymentForm } from "@/components/finance/document-actions";
+import { FinanceDocumentForm, InvoicePaymentForm } from "@/components/finance/document-actions";
 import { CopyInvoiceLink } from "@/components/finance/copy-invoice-link";
-import { createCreditNote, getInvoice, voidInvoice } from "@/modules/finance/service";
+import { createCreditNote, getFinanceDocumentOptions, getInvoice, voidInvoice } from "@/modules/finance/service";
 import { createCreditNoteSchema } from "@/modules/finance/schemas";
 import { changeInvoicePublicLink, getInvoicePublicUrl } from "@/modules/finance/invoice-sharing";
 import { invoiceEmailConfigured, sendInvoiceEmail } from "@/modules/finance/invoice-delivery";
-import { refundInvoicePayment } from "@/modules/finance/invoice-refunds";
+import { recordManualInvoiceRefund, refundInvoicePayment } from "@/modules/finance/invoice-refunds";
 import { invoiceGatewayConfigured } from "@/modules/payments/invoice-payment-gateway";
 
-export default async function InvoiceDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ delivery?: string }> }) {
+export default async function InvoiceDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ delivery?: string; edit?: string }> }) {
   const { id } = await params;
   const acting = await requireActiveMembership();
   if (!roleHasCapability(acting.role, Capability.FINANCE_VIEW)) notFound();
@@ -30,7 +30,9 @@ export default async function InvoiceDetailPage({ params, searchParams }: { para
   const open = ["FINALISED", "PARTIALLY_PAID", "OVERDUE"].includes(invoice.status);
   const url = getInvoicePublicUrl(invoice);
   const pdf = `/api/v1/invoices/${id}/pdf`;
-  const delivery = (await searchParams).delivery;
+  const { delivery, edit } = await searchParams;
+  const editOptions = edit === "1" && canManage && invoice.status === "DRAFT" && !invoice.archivedAt &&
+    (!invoice.isTest || roleHasCapability(acting.role, Capability.ORG_UPDATE_SETTINGS)) ? await getFinanceDocumentOptions(acting) : null;
   async function share(form: FormData) {
     "use server";
     await changeInvoicePublicLink(await requireActiveMembership(), id, true, Number(form.get("expiryDays")));
@@ -67,7 +69,10 @@ export default async function InvoiceDetailPage({ params, searchParams }: { para
     const current = await requireActiveMembership();
     let status: string;
     try {
-      status = await refundInvoicePayment(current, id, String(form.get("allocation") ?? ""));
+      const allocation = String(form.get("allocation") ?? "");
+      status = form.has("reference")
+        ? await recordManualInvoiceRefund(current, id, allocation, String(form.get("reference") ?? ""))
+        : await refundInvoicePayment(current, id, allocation);
     } catch {
       redirect(`/invoices/${id}?delivery=refund-error`);
     }
@@ -75,7 +80,8 @@ export default async function InvoiceDetailPage({ params, searchParams }: { para
   }
   return (
     <div className="flex flex-col gap-5 p-4 sm:p-6">
-      <PageHeader title={issued ? `Invoice ${invoice.invoiceNumber}` : "Draft invoice"} description={invoice.status.replaceAll("_", " ").toLowerCase()} />
+      <PageHeader title={issued ? `Invoice ${invoice.invoiceNumber}` : invoice.isTest ? "Test draft invoice" : "Draft invoice"} description={invoice.status.replaceAll("_", " ").toLowerCase()} />
+      {editOptions && <FinanceDocumentForm key={invoice.updatedAt.toISOString()} kind="invoices" options={editOptions} draft={invoice} />}
       <div className="flex flex-wrap gap-3">
         <Button asChild><a href={pdf}>Download PDF</a></Button>
         <Button asChild variant="outline"><a href={`${pdf}?preview=true`} target="_blank" rel="noreferrer">Open printable PDF</a></Button>
@@ -84,7 +90,7 @@ export default async function InvoiceDetailPage({ params, searchParams }: { para
       </div>
       <iframe src={`${pdf}?preview=true`} title="Invoice PDF preview" className="h-[65vh] w-full rounded-lg border bg-background" />
       {canManage && issued && invoice.status !== "VOID" && (
-        <Card>
+        <Card id="invoice-sharing">
           <CardHeader><CardTitle>Online invoice link</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             {url && <>
@@ -108,7 +114,7 @@ export default async function InvoiceDetailPage({ params, searchParams }: { para
           </CardContent>
         </Card>
       )}
-      <Card>
+      <Card id="invoice-payments">
         <CardHeader><CardTitle>Payment history</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           {!invoice.allocations.length && <p className="text-sm text-muted-foreground">No payments recorded.</p>}
@@ -121,11 +127,14 @@ export default async function InvoiceDetailPage({ params, searchParams }: { para
                 {payment.refundedMinor > 0 && <span>· {formatFinanceMoney(payment.refundedMinor, invoice.currency)} refunded </span>}
                 {["SUCCEEDED", "REFUNDED"].includes(payment.status) && <a className="underline" href={`/api/v1/finance/documents/receipt/${invoice.id}?reference=${id}`}>Download receipt</a>}
               </p>
-              {canManage && payment.provider === "STRIPE" && payment.status === "SUCCEEDED" && invoiceGatewayConfigured() && (
+              {canManage && payment.status === "SUCCEEDED" && payment.amountMinor > payment.refundedMinor &&
+                amountMinor === payment.amountMinor &&
+                (payment.provider === "MANUAL" || invoiceGatewayConfigured()) && (
                 <details><summary className="cursor-pointer">Refund remaining payment</summary>
-                  <form action={refund} className="mt-2">
+                  <form action={refund} className="mt-2 flex flex-wrap items-end gap-2">
                     <input type="hidden" name="allocation" value={id} />
-                    <Button variant="destructive" type="submit">Confirm refund of {formatFinanceMoney(payment.amountMinor - payment.refundedMinor, payment.currency)}</Button>
+                    {payment.provider === "MANUAL" && <Label className="grid gap-2">External refund reference<Input name="reference" maxLength={200} required /></Label>}
+                    <Button variant="destructive" type="submit">{payment.provider === "MANUAL" ? "Record external refund of" : "Confirm refund of"} {formatFinanceMoney(payment.amountMinor - payment.refundedMinor, payment.currency)}</Button>
                   </form>
                 </details>
               )}

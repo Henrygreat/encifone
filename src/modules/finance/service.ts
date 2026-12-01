@@ -25,7 +25,7 @@ import { organisationDefaultPaymentTerms, renderInvoiceDocument, snapshotInvoice
 import { getInvoicePublicUrl } from "./invoice-sharing";
 import { invoiceCheckoutAvailable } from "./invoice-checkout";
 import { writeAuditLog } from "@/core/audit";
-import { Capability } from "@/core/permissions";
+import { Capability, roleHasCapability } from "@/core/permissions";
 import type { ActiveMembership } from "@/core/tenancy";
 import { NotFoundError, ValidationError } from "@/lib/api-errors";
 import { prisma } from "@/lib/prisma";
@@ -616,6 +616,9 @@ export async function listInvoices(
 
   const where: Prisma.InvoiceWhereInput = {
     organisationId: acting.organisationId,
+    ...(query.archived || query.status === InvoiceStatus.ARCHIVED
+      ? { AND: [{ OR: [{ archivedAt: { not: null } }, { status: InvoiceStatus.ARCHIVED }] }] }
+      : { archivedAt: null, NOT: { status: InvoiceStatus.ARCHIVED } }),
     ...(query.status ? { status: query.status } : {}),
     ...(query.clientId ? { clientId: query.clientId } : {}),
     ...(query.overdueOnly
@@ -655,6 +658,7 @@ export async function listInvoices(
           orderBy: { allocatedAt: "desc" },
         },
         creditNotes: { orderBy: { issuedAt: "desc" } },
+        _count: { select: { onlineAttempts: true } },
       },
       orderBy: [{ createdAt: "desc" }],
       skip: (query.page - 1) * query.pageSize,
@@ -664,7 +668,13 @@ export async function listInvoices(
   ]);
 
   return {
-    items,
+    items: items.map((invoice) => ({
+      ...invoice,
+      paymentLink: roleHasCapability(acting.role, Capability.FINANCE_MANAGE) ? getInvoicePublicUrl(invoice) : undefined,
+      canDelete: roleHasCapability(acting.role, Capability.FINANCE_MANAGE) &&
+        (!invoice.isTest || roleHasCapability(acting.role, Capability.ORG_UPDATE_SETTINGS)) &&
+        isDeletableDraft(invoice) && !invoice._count.onlineAttempts && !invoice.allocations.length && !invoice.creditNotes.length,
+    })),
     total,
     page: query.page,
     pageSize: query.pageSize,
@@ -694,6 +704,12 @@ export async function createInvoice(
   input: CreateInvoiceInput,
 ) {
   requireFinanceManage(acting);
+  if (input.isTest) {
+    requireCapability(acting, Capability.ORG_UPDATE_SETTINGS);
+    if (input.timeEntryId || input.serviceRequestId || input.clientId || input.companyId || input.contactId || input.projectId) {
+      throw new ValidationError(["Test invoices must be independent of customer and work records."]);
+    }
+  }
   await validateReferences(acting.organisationId, input);
   const currency =
     input.currency ?? (await organisationCurrency(acting.organisationId));
@@ -723,7 +739,15 @@ export async function createInvoice(
       const previous = await tx.invoice.findFirst({
         where: { organisationId: acting.organisationId, ...source },
       });
-      if (previous) return previous;
+      if (previous) {
+        if (previous.isTest !== Boolean(input.isTest)) throw new ValidationError(["This invoice creation request was already used."]);
+        return previous;
+      }
+      const deleted = await tx.auditLog.findFirst({
+        where: { organisationId: acting.organisationId, action: "invoice.deleted", metadata: { path: ["creationKey"], equals: input.creationKey } },
+        select: { id: true },
+      });
+      if (deleted) throw new ValidationError(["This invoice creation request belongs to a deleted draft."]);
 
       let projectId = input.projectId;
       let clientId = input.clientId;
@@ -788,6 +812,7 @@ export async function createInvoice(
           timeEntryId: input.timeEntryId,
           serviceRequestId: input.serviceRequestId,
           creationKey: input.creationKey,
+          isTest: input.isTest,
           clientId,
           companyId: input.companyId,
           contactId: input.contactId,
@@ -833,6 +858,7 @@ export async function createInvoice(
           resourceType: "Invoice",
           resourceId: created.id,
           metadata: {
+            isTest: Boolean(input.isTest),
             timeEntryId: input.timeEntryId ?? null,
             serviceRequestId: input.serviceRequestId ?? null,
           },
@@ -874,9 +900,16 @@ export async function updateInvoice(
         id,
         organisationId: acting.organisationId,
         status: InvoiceStatus.DRAFT,
+        archivedAt: null,
       },
     });
     if (!draft) throw new NotFoundError("Draft invoice not found.");
+    if (draft.isTest) {
+      requireCapability(acting, Capability.ORG_UPDATE_SETTINGS);
+      if (rest.clientId || rest.projectId || rest.companyId || rest.contactId) {
+        throw new ValidationError(["Test invoices must be independent of customer and work records."]);
+      }
+    }
     if ((draft.estimateId || draft.subscriptionId || draft.retainerId || draft.timeEntryId || draft.serviceRequestId) && (rest.clientId || rest.projectId || rest.companyId || rest.contactId)) {
       throw new ValidationError(["A generated invoice retains the source customer and project."]);
     }
@@ -931,8 +964,11 @@ export async function finaliseInvoice(acting: ActiveMembership, id: string) {
   return financeTransaction(acting.organisationId, async (tx) => {
     const where = { id, organisationId: acting.organisationId };
     const existing = await tx.invoice.findFirst({ where });
-    if (!existing || existing.status === InvoiceStatus.ARCHIVED)
+    if (!existing)
       throw new NotFoundError("Invoice not found.");
+    if (existing.archivedAt || existing.status === InvoiceStatus.ARCHIVED || existing.isTest) {
+      throw new ValidationError(["Only active, non-test drafts can be finalised."]);
+    }
     if (existing.status !== InvoiceStatus.DRAFT) return existing;
 
     const highest = await tx.invoice.aggregate({
@@ -973,13 +1009,13 @@ export async function finaliseInvoice(acting: ActiveMembership, id: string) {
 export async function archiveInvoice(acting: ActiveMembership, id: string) {
   requireFinanceManage(acting);
   return financeTransaction(acting.organisationId, async (tx) => {
+    const where = { id, organisationId: acting.organisationId };
+    const existing = await tx.invoice.findFirst({ where });
+    if (!existing) throw new NotFoundError("Invoice not found.");
+    if (existing.archivedAt || existing.status === InvoiceStatus.ARCHIVED) return existing;
     const invoice = await tx.invoice.update({
-      where: {
-        id,
-        organisationId: acting.organisationId,
-        status: InvoiceStatus.DRAFT,
-      },
-      data: { status: InvoiceStatus.ARCHIVED, archivedAt: new Date() },
+      where,
+      data: { archivedAt: new Date() },
     });
     await writeAuditLog(
       {
@@ -992,6 +1028,82 @@ export async function archiveInvoice(acting: ActiveMembership, id: string) {
       tx,
     );
     return invoice;
+  });
+}
+
+export async function restoreInvoice(acting: ActiveMembership, id: string) {
+  requireFinanceManage(acting);
+  return financeTransaction(acting.organisationId, async (tx) => {
+    const where = { id, organisationId: acting.organisationId };
+    const invoice = await tx.invoice.findFirst({ where });
+    if (!invoice) throw new NotFoundError("Invoice not found.");
+    if (!invoice.archivedAt && invoice.status !== InvoiceStatus.ARCHIVED) return invoice;
+    if (invoice.status === InvoiceStatus.ARCHIVED && (invoice.invoiceNumber !== null || invoice.finalisedAt)) {
+      throw new ValidationError(["This legacy invoice requires a finance review before restoration."]);
+    }
+    const restored = await tx.invoice.update({
+      where,
+      data: {
+        archivedAt: null,
+        status: invoice.status === InvoiceStatus.ARCHIVED ? InvoiceStatus.DRAFT : invoice.status,
+      },
+    });
+    await writeAuditLog({ organisationId: acting.organisationId, actorUserId: acting.userId, action: "invoice.restored", resourceType: "Invoice", resourceId: id }, tx);
+    return restored;
+  });
+}
+
+function isDeletableDraft(invoice: Pick<import("@prisma/client").Invoice,
+  "status" | "invoiceNumber" | "finalisedAt" | "sentAt" | "paidAt" | "amountPaidMinor" |
+  "publicLinkNonce" | "estimateId" | "timeEntryId" | "serviceRequestId" | "subscriptionId" | "retainerId">) {
+  return [InvoiceStatus.DRAFT, InvoiceStatus.ARCHIVED].some((status) => status === invoice.status) &&
+    invoice.invoiceNumber === null && !invoice.finalisedAt && !invoice.sentAt && !invoice.paidAt &&
+    !invoice.amountPaidMinor && !invoice.publicLinkNonce && !invoice.estimateId && !invoice.timeEntryId &&
+    !invoice.serviceRequestId && !invoice.subscriptionId && !invoice.retainerId;
+}
+
+export async function deleteDraftInvoices(acting: ActiveMembership, ids: string[]) {
+  requireFinanceManage(acting);
+  return financeTransaction(acting.organisationId, async (tx) => {
+    const uniqueIds = [...new Set(ids)];
+    const where = { organisationId: acting.organisationId, id: { in: uniqueIds } };
+    const invoices = await tx.invoice.findMany({
+      where,
+      include: { _count: { select: { allocations: true, creditNotes: true, onlineAttempts: true } } },
+    });
+    if (invoices.length !== uniqueIds.length) throw new NotFoundError("One or more invoices were not found.");
+    const estimate = await tx.estimate.findFirst({
+      where: { organisationId: acting.organisationId, acceptedInvoiceId: { in: uniqueIds } },
+      select: { id: true },
+    });
+    if (estimate || invoices.some((invoice) =>
+      !isDeletableDraft(invoice) || invoice._count.allocations || invoice._count.creditNotes || invoice._count.onlineAttempts)) {
+      throw new ValidationError(["Only unissued draft invoices without financial dependencies can be deleted."]);
+    }
+    if (invoices.some(({ isTest }) => isTest)) requireCapability(acting, Capability.ORG_UPDATE_SETTINGS);
+    await tx.invoice.deleteMany({ where });
+    for (const invoice of invoices) {
+      await writeAuditLog({
+        organisationId: acting.organisationId, actorUserId: acting.userId, action: "invoice.deleted",
+        resourceType: "Invoice", resourceId: invoice.id,
+        metadata: { isTest: invoice.isTest, creationKey: invoice.creationKey },
+      }, tx);
+    }
+    return { deleted: invoices.length };
+  });
+}
+
+export async function duplicateInvoice(acting: ActiveMembership, id: string, creationKey: string) {
+  requireFinanceManage(acting);
+  const invoice = await getInvoice(acting, id);
+  return createInvoice(acting, {
+    creationKey, isTest: invoice.isTest,
+    clientId: invoice.clientId ?? undefined, companyId: invoice.companyId ?? undefined,
+    contactId: invoice.contactId ?? undefined, projectId: invoice.projectId ?? undefined,
+    currency: invoice.currency, paymentTermsDays: invoice.paymentTermsDays,
+    lines: invoice.lines.map(({ description, quantity, unitPriceMinor, discountMinor, taxRateBps }) => ({
+      description, quantity, unitPriceMinor, discountMinor, taxRateBps,
+    })),
   });
 }
 

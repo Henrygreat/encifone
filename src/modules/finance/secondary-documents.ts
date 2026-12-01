@@ -126,7 +126,7 @@ export async function renderSecondaryDocument(
   if (kind === "proforma" && invoice.status === "DRAFT") {
     return renderFinancialDocument({
       ...data,
-      title: "Proforma invoice",
+      title: invoice.isTest ? "Test proforma invoice" : "Proforma invoice",
       draft: true,
       details: [
         { label: "Document", value: "Proforma — payment is not requested" },

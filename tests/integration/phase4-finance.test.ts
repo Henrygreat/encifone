@@ -8,12 +8,13 @@ import {
   acceptPortalEstimate, createCreditNote, createEstimate, createInvoice, createRetainer, createSubscription, finaliseInvoice,
   generateInvoicePdf, generatePortalInvoicePdf, getFinanceDocumentOptions, getFinancialForecast, getFinancialMetrics, getInvoice,
   listFinancePayments, listPortalEstimates, listPortalInvoices, logRetainerUsage, recordInvoicePayment, runRecurringBilling, updateEstimate,
+  archiveInvoice, deleteDraftInvoices, duplicateInvoice, listInvoices, restoreInvoice, voidInvoice,
 } from "@/modules/finance/service";
 import { membershipIdFor } from "../helpers/membership";
 import { saveFinancialDocumentSettings } from "@/modules/finance/document-settings";
 import { changeInvoicePublicLink, getInvoicePublicUrl, getPublicInvoice } from "@/modules/finance/invoice-sharing";
 import { settleCheckout } from "@/modules/finance/invoice-checkout";
-import { reconcileInvoiceRefund } from "@/modules/finance/invoice-refunds";
+import { reconcileInvoiceRefund, recordManualInvoiceRefund } from "@/modules/finance/invoice-refunds";
 import { renderSecondaryDocument } from "@/modules/finance/secondary-documents";
 
 const owners: ActiveMembership[] = [];
@@ -50,6 +51,71 @@ afterAll(async () => {
 });
 
 describe("Phase 4 finance", () => {
+  it("deletes only eligible drafts atomically and keeps archived issued balances and numbering", async () => {
+    const acting = await owner();
+    const options = { currency: "GBP", lines: [line], dueDate: new Date(Date.now() - 2 * 86400000) };
+    const create = (isTest = false) => createInvoice(acting, { ...options, creationKey: randomUUID(), isTest });
+    const [first, second, test, linked, issued, voided, paidDraft, creditedDraft] = await Promise.all([
+      create(), create(), create(true), create(), create(), create(), create(), create(),
+    ]);
+    await prisma.invoiceCheckoutAttempt.create({ data: {
+      invoiceId: linked.id, accountId: "fixture-account", amountMinor: 361, currency: "GBP", expiresAt: new Date(),
+    } });
+    const payment = await prisma.payment.create({ data: {
+      organisationId: acting.organisationId, provider: "STRIPE", providerPaymentId: "fixture-" + randomUUID(),
+      amountMinor: 10, status: "SUCCEEDED",
+      allocations: { create: { organisationId: acting.organisationId, invoiceId: paidDraft.id, amountMinor: 10 } },
+    } });
+    await prisma.creditNote.create({ data: {
+      organisationId: acting.organisationId, invoiceId: creditedDraft.id, number: "fixture-credit",
+      amountMinor: 10, reason: "Historical dependency fixture",
+    } });
+    await finaliseInvoice(acting, issued.id);
+    await finaliseInvoice(acting, voided.id);
+    await voidInvoice(acting, voided.id);
+    await expect(deleteDraftInvoices(acting, [first.id, issued.id])).rejects.toMatchObject({ issues: [expect.stringMatching(/unissued draft/i)] });
+    await expect(deleteDraftInvoices(acting, [first.id, linked.id])).rejects.toMatchObject({ issues: [expect.stringMatching(/dependencies/i)] });
+    await expect(deleteDraftInvoices(acting, [paidDraft.id])).rejects.toMatchObject({ issues: [expect.stringMatching(/dependencies/i)] });
+    await expect(deleteDraftInvoices(acting, [creditedDraft.id])).rejects.toMatchObject({ issues: [expect.stringMatching(/dependencies/i)] });
+    expect(await prisma.payment.count({ where: { id: payment.id } })).toBe(1);
+    await expect(deleteDraftInvoices(other, [first.id])).rejects.toThrow(/not found/i);
+    const finance = { ...acting, role: "FINANCE_MANAGER" } as const;
+    await expect(deleteDraftInvoices(finance, [test.id])).rejects.toThrow(/permission/i);
+    await expect(finaliseInvoice(acting, test.id)).rejects.toMatchObject({ issues: [expect.stringMatching(/non-test/)] });
+    await expect(deleteDraftInvoices(finance, [first.id, second.id])).resolves.toEqual({ deleted: 2 });
+    await expect(deleteDraftInvoices(acting, [test.id])).resolves.toEqual({ deleted: 1 });
+    expect(await prisma.invoiceLine.count({ where: { invoiceId: { in: [first.id, second.id, test.id] } } })).toBe(0);
+    expect(await prisma.auditLog.count({ where: { organisationId: acting.organisationId, action: "invoice.deleted" } })).toBe(3);
+    await expect(createInvoice(acting, { ...options, creationKey: first.creationKey! })).rejects.toMatchObject({ issues: [expect.stringMatching(/deleted draft/)] });
+    await archiveInvoice(acting, issued.id);
+    const query = { page: 1, pageSize: 20 };
+    expect((await listInvoices(acting, query)).items.some(({ id }) => id === issued.id)).toBe(false);
+    expect((await listInvoices(acting, { ...query, archived: true })).items).toEqual([expect.objectContaining({ id: issued.id, status: "FINALISED" })]);
+    expect(await getFinancialMetrics(acting)).toMatchObject({
+      outstandingReceivablesMinor: 361, overdueReceivablesMinor: 361, totalInvoicedRevenueMinor: 361,
+      receivableAgeing: { d1to30Minor: 361 },
+    });
+    expect((await getFinancialForecast(acting, { months: 1 })).periods[0].expectedCollectionsMinor).toBe(289);
+    await restoreInvoice(acting, issued.id);
+    expect(await prisma.auditLog.count({ where: {
+      organisationId: acting.organisationId, resourceId: issued.id, action: { in: ["invoice.archived", "invoice.restored"] },
+    } })).toBe(2);
+    await recordInvoicePayment(acting, issued.id, { amountMinor: 361, currency: "GBP", method: "BANK_TRANSFER", allocateToInvoice: true, externalReference: "original-bank-payment" });
+    await expect(deleteDraftInvoices(acting, [issued.id])).rejects.toMatchObject({ issues: [expect.stringMatching(/unissued draft/i)] });
+    const { allocations } = await getInvoice(acting, issued.id);
+    await recordManualInvoiceRefund(acting, issued.id, allocations[0].id, "bank-refund");
+    await recordManualInvoiceRefund(acting, issued.id, allocations[0].id, "bank-refund");
+    expect(await getInvoice(acting, issued.id)).toMatchObject({ amountPaidMinor: 0, balanceDueMinor: 361, status: "FINALISED" });
+    const duplicate = await duplicateInvoice(acting, issued.id, randomUUID());
+    expect(duplicate).toMatchObject({ invoiceNumber: null, status: "DRAFT", allocations: [], creditNotes: [] });
+    expect((await finaliseInvoice(acting, duplicate.id)).invoiceNumber).toBe(3);
+    const racingDraft = await create();
+    const race = await Promise.allSettled([finaliseInvoice(acting, racingDraft.id), deleteDraftInvoices(acting, [racingDraft.id])]);
+    expect(race.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+    const survivor = await prisma.invoice.findUnique({ where: { id: racingDraft.id } });
+    if (survivor) expect(survivor).toMatchObject({ status: "FINALISED", invoiceNumber: 4 });
+  });
+
   it("scopes estimates, converts once, and reconciles concurrent payments exactly", async () => {
     const organisationId = staff.organisationId;
     const client = await prisma.client.create({ data: { organisationId, name: "Finance client" } });

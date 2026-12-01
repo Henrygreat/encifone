@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { Invoice, Payment, Prisma } from "@prisma/client";
 import { writeAuditLog } from "@/core/audit";
 import { Capability } from "@/core/permissions";
 import type { ActiveMembership } from "@/core/tenancy";
@@ -10,6 +11,61 @@ import {
   type InvoiceRefund,
 } from "@/modules/payments/invoice-payment-gateway";
 import { financeTransaction } from "./finance-transaction";
+
+export async function recordManualInvoiceRefund(acting: ActiveMembership, invoiceId: string, allocationId: string, reference: string) {
+  requireCapability(acting, Capability.FINANCE_MANAGE);
+  if (!reference.trim() || reference.length > 200) throw new ValidationError(["Enter the refund reference."]);
+  return financeTransaction(acting.organisationId, async (tx) => {
+    const allocation = await tx.invoicePaymentAllocation.findFirst({
+      where: {
+        id: allocationId, invoiceId, organisationId: acting.organisationId,
+        invoice: { organisationId: acting.organisationId, isTest: false },
+        payment: { organisationId: acting.organisationId, provider: "MANUAL" },
+      },
+      include: { invoice: true, payment: { include: { _count: { select: { allocations: true } } } } },
+    });
+    if (!allocation) throw new NotFoundError("A manually recorded invoice payment was not found.");
+    const { payment, invoice } = allocation;
+    const refundId = "manual:" + createHash("sha256").update(JSON.stringify([payment.id, reference.trim()])).digest("hex");
+    if (await tx.invoicePaymentRefund.findUnique({ where: { providerRefundId: refundId } })) return "succeeded";
+    const amountMinor = payment.amountMinor - payment.refundedMinor;
+    if (payment.status !== "SUCCEEDED" || payment._count.allocations !== 1 || allocation.amountMinor !== payment.amountMinor ||
+        payment.currency !== invoice.currency || amountMinor <= 0 || amountMinor > invoice.amountPaidMinor ||
+        !["PAID", "PARTIALLY_PAID"].includes(invoice.status)) {
+      throw new ValidationError(["This payment cannot be refunded against this invoice."]);
+    }
+    await applyInvoiceRefund(tx, payment, invoice, refundId, amountMinor, acting.userId, reference.trim());
+    return "succeeded";
+  });
+}
+
+async function applyInvoiceRefund(
+  tx: Prisma.TransactionClient, payment: Payment, invoice: Invoice, refundId: string,
+  amountMinor: number, actorUserId: string | null, reference?: string,
+) {
+  const refundedMinor = payment.refundedMinor + amountMinor;
+  const amountPaidMinor = invoice.amountPaidMinor - amountMinor;
+  await tx.invoicePaymentRefund.create({ data: { providerRefundId: refundId, paymentId: payment.id, amountMinor } });
+  await tx.payment.update({
+    where: { id: payment.id },
+    data: { refundedMinor, status: refundedMinor === payment.amountMinor ? "REFUNDED" : "SUCCEEDED" },
+  });
+  await tx.invoice.update({
+    where: { id: invoice.id },
+    data: {
+      amountPaidMinor,
+      balanceDueMinor: { increment: amountMinor },
+      paidAt: null,
+      status: amountPaidMinor ? "PARTIALLY_PAID" : "FINALISED",
+    },
+  });
+  await writeAuditLog({
+    organisationId: invoice.organisationId, actorUserId,
+    action: reference ? "invoice.manual_refund_recorded" : "invoice.refund_reconciled",
+    resourceType: "Invoice", resourceId: invoice.id,
+    metadata: { paymentId: payment.id, amountMinor, ...(reference ? { reference } : {}) },
+  }, tx);
+}
 
 export async function refundInvoicePayment(
   acting: ActiveMembership,
@@ -118,43 +174,6 @@ export async function reconcileInvoiceRefund(
         "Refund could not be matched to an invoice payment allocation.",
       );
     }
-    const invoice = allocation.invoice;
-    const refundedMinor = payment.refundedMinor + refund.amountMinor;
-    const amountPaidMinor = invoice.amountPaidMinor - refund.amountMinor;
-    await tx.invoicePaymentRefund.create({
-      data: {
-        providerRefundId: refund.id,
-        paymentId: payment.id,
-        amountMinor: refund.amountMinor,
-      },
-    });
-    await tx.payment.update({
-      where: { id: payment.id },
-      data: {
-        refundedMinor,
-        status:
-          refundedMinor === payment.amountMinor ? "REFUNDED" : "SUCCEEDED",
-      },
-    });
-    await tx.invoice.update({
-      where: { id: invoice.id },
-      data: {
-        amountPaidMinor,
-        balanceDueMinor: { increment: refund.amountMinor },
-        paidAt: null,
-        status: amountPaidMinor ? "PARTIALLY_PAID" : "FINALISED",
-      },
-    });
-    await writeAuditLog(
-      {
-        organisationId,
-        actorUserId: null,
-        action: "invoice.refund_reconciled",
-        resourceType: "Invoice",
-        resourceId: invoice.id,
-        metadata: { paymentId: payment.id, amountMinor: refund.amountMinor },
-      },
-      tx,
-    );
+    await applyInvoiceRefund(tx, payment, allocation.invoice, refund.id, refund.amountMinor, null);
   });
 }

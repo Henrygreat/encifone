@@ -10,14 +10,70 @@ async function signInOwner(page: Page) {
     data: { name: "Finance Tester", email, password, organisationName: `Finance ${key}` },
   });
   expect(signup.status()).toBe(201);
+  const { organisationId } = await signup.json();
 
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  const { csrfToken } = await (await page.request.get("/api/auth/csrf")).json();
+  const login = await page.request.post("/api/auth/callback/credentials", {
+    form: { csrfToken, email, password, json: "true" },
+  });
+  expect(login.ok()).toBe(true);
+  expect((await page.request.post("/api/v1/org-switch", { data: { organisationId } })).ok()).toBe(true);
+  await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page.getByRole("button", { name: `Finance ${key}`, exact: true })).toBeVisible();
   return key;
 }
+
+test("invoice record management confirms deletion and protects issued invoices", async ({ page }) => {
+  await signInOwner(page);
+  const draft = async (amount: number, isTest = false) => {
+    const response = await page.request.post("/api/v1/invoices", { data: {
+      creationKey: randomUUID(), isTest,
+      lines: [{ description: "Browser fixture", quantity: 1, unitPriceMinor: amount }],
+    } });
+    expect(response.status()).toBe(201);
+    return (await response.json()).id as string;
+  };
+  const [first, second, testDraft, issued] = await Promise.all([draft(1100), draft(1200), draft(1300, true), draft(1400)]);
+  const foreignRequest = await page.request.post("/api/v1/invoices/records", {
+    headers: { origin: "https://foreign.example" }, data: { action: "delete", ids: [first] },
+  });
+  expect(foreignRequest.status()).toBe(403);
+  expect((await page.request.post(`/api/v1/invoices/${issued}/finalise`)).ok()).toBe(true);
+  await page.locator("nav").getByRole("link", { name: "Invoices", exact: true }).click();
+  const action = (name: string) => page.getByRole("menuitem", { name, exact: true }).click();
+  await page.getByRole("button", { name: "Actions for Invoice 1", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Delete", exact: true })).toHaveCount(0);
+  await action("Archive");
+  await expect(page.getByText("Invoice archived.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Archived invoices", exact: true }).click();
+  await page.getByRole("button", { name: "Actions for Invoice 1", exact: true }).click();
+  await action("Restore");
+  await expect(page.getByText("No archived invoices.")).toBeVisible();
+  await page.getByRole("button", { name: "Active invoices", exact: true }).click();
+  await page.getByRole("button", { name: "Actions for Test draft invoice", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Finalise", exact: true })).toHaveCount(0);
+  await action("Delete");
+  const dialog = page.getByRole("dialog", { name: "Delete draft invoices?" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect((await page.request.get(`/api/v1/invoices/${testDraft}`)).status()).toBe(200);
+  await page.getByRole("button", { name: "Actions for Test draft invoice", exact: true }).click();
+  await action("Delete");
+  await dialog.getByRole("button", { name: "Confirm deletion" }).click();
+  await expect(page.getByText("Test draft invoice", { exact: true })).toHaveCount(0);
+  const drafts = page.getByRole("checkbox", { name: "Select Invoice DRAFT", exact: true });
+  await drafts.nth(0).check();
+  await drafts.nth(1).check();
+  await page.getByRole("button", { name: "Delete selected (2)", exact: true }).click();
+  await expect(dialog).toContainText("Permanently delete 2");
+  await dialog.getByRole("button", { name: "Confirm deletion" }).click();
+  await expect(drafts).toHaveCount(0);
+  await page.reload();
+  for (const id of [first, second, testDraft]) expect((await page.request.get(`/api/v1/invoices/${id}`)).status()).toBe(404);
+  await expect(page.getByText("Invoice 1", { exact: true })).toBeVisible();
+});
 
 test("a finance owner drafts, issues, and reconciles an invoice across desktop and mobile", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -35,15 +91,18 @@ test("a finance owner drafts, issues, and reconciles an invoice across desktop a
   await page.getByLabel("Unit price (minor units)").fill("5000");
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByText("Invoice DRAFT")).toBeVisible();
-  await page.getByRole("button", { name: "Finalise", exact: true }).click();
+  await page.getByRole("button", { name: "Actions for Invoice DRAFT" }).click();
+  await page.getByRole("menuitem", { name: "Finalise", exact: true }).click();
   await expect(page.getByText("Invoice 1", { exact: true })).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Actions for Invoice 1", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Record payment", exact: true }).click();
   await page.locator("summary").filter({ hasText: "Record payment" }).click();
   await page.getByLabel("Amount (GBP minor units)").fill("5000");
   await page.getByLabel("External reference").fill(`browser-${key}`);
   await page.getByRole("button", { name: "Record payment", exact: true }).click();
-  await expect(page.getByText(/PAID.*Balance/)).toBeVisible();
+  await expect(page.getByText("paid", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
   await page.goto("/payments");
   await expect(page.getByText(`Reference browser-${key}`)).toBeVisible();

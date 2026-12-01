@@ -1771,6 +1771,7 @@ model Invoice {
   timeEntryId           String?
   serviceRequestId      String?
   creationKey           String?
+  isTest                Boolean      @default(false)
   documentSnapshot      Json?
   purchaseOrderReference String?
   customerReference      String?

@@ -64,6 +64,7 @@ export const acceptEstimateSchema = z.object({
 });
 
 export const listInvoicesQuerySchema = paginationSchema.extend({
+  archived: z.stringbool().optional(),
   status: z.nativeEnum(InvoiceStatus).optional(),
   clientId: z.string().cuid().optional(),
   overdueOnly: z.stringbool().optional(),
@@ -71,6 +72,7 @@ export const listInvoicesQuerySchema = paginationSchema.extend({
 });
 
 export const createInvoiceSchema = z.object({
+  isTest: z.boolean().optional(),
   creationKey: z.string().uuid(),
   timeEntryId: z.string().cuid().optional(),
   serviceRequestId: z.string().cuid().optional(),
@@ -103,8 +105,15 @@ export const createInvoiceSchema = z.object({
 });
 
 export const updateInvoiceSchema = createInvoiceSchema.partial().extend({
+  isTest: z.never().optional(),
   status: z.nativeEnum(InvoiceStatus).optional(),
 });
+
+export const invoiceRecordActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("delete"), ids: z.array(z.string().cuid()).min(1).max(100) }),
+  z.object({ action: z.enum(["archive", "restore", "void", "finalise"]), id: z.string().cuid() }),
+  z.object({ action: z.literal("duplicate"), id: z.string().cuid(), creationKey: z.string().uuid() }),
+]);
 
 export const recordPaymentSchema = z.object({
   amountMinor: z.number().int().min(1).max(2_147_483_647),

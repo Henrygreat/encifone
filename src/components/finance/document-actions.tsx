@@ -65,7 +65,8 @@ export function useFinanceMutation(endpoint: string, queryKey: string) {
             "The finance action failed.",
         );
       }
-      await client.invalidateQueries({ queryKey: [queryKey] });
+      await Promise.all((queryKey === "invoices" ? [queryKey, "finance-metrics", "finance-forecast"] : [queryKey])
+        .map((key) => client.invalidateQueries({ queryKey: [key] })));
       return true;
     } catch (error) {
       setError(
@@ -81,17 +82,23 @@ export function useFinanceMutation(endpoint: string, queryKey: string) {
 }
 
 export function FinanceDocumentForm({
-  kind, options,
+  kind, options, allowTest = false, draft,
 }: {
   options: Awaited<ReturnType<typeof getFinanceDocumentOptions>>;
   kind: "estimates" | "invoices";
+  allowTest?: boolean;
+  draft?: {
+    id: string; currency: string; purchaseOrderReference: string | null; customerReference: string | null;
+    lines: { serviceItemId: string | null; description: string; quantity: number; unitPriceMinor: number; discountMinor: number; taxRateBps: number }[];
+  };
 }) {
+  const router = useRouter();
   const { submit, pending, error } = useFinanceMutation(
-    `/api/v1/${kind}`,
+    draft ? `/api/v1/invoices/${draft.id}` : `/api/v1/${kind}`,
     kind,
   );
   const creationKey = useRef<string | undefined>(undefined);
-  const [lineCount, setLineCount] = useState(1);
+  const [lineCount, setLineCount] = useState(draft?.lines.length || 1);
   const [clientId, setClientId] = useState("");
   const [selectionError, setSelectionError] = useState("");
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -104,6 +111,7 @@ export function FinanceDocumentForm({
       description: text(`description-${i}`),
       quantity: Number(text(`quantity-${i}`)),
       unitPriceMinor: Number(text(`amount-${i}`)),
+      discountMinor: Number(text(`discount-${i}`)),
       taxRateBps: Number(text(`tax-${i}`)),
     }));
     const serviceCurrencies = new Set(lines.flatMap((line) =>
@@ -116,7 +124,9 @@ export function FinanceDocumentForm({
     }
     setSelectionError("");
     creationKey.current ??= crypto.randomUUID();
-    const created = await submit({
+    const created = await submit(draft ? {
+      currency, lines, purchaseOrderReference: text("purchaseOrderReference"), customerReference: text("customerReference"),
+    } : {
       ...(kind === "estimates"
         ? { title: text("title") }
         : {
@@ -125,13 +135,18 @@ export function FinanceDocumentForm({
             customerReference: text("customerReference") || undefined,
             timeEntryId: text("timeEntryId") || undefined,
             serviceRequestId: text("serviceRequestId") || undefined,
+            isTest: fields.has("isTest") || undefined,
           }),
       clientId: text("clientId") || undefined,
       projectId: text("projectId") || undefined,
       currency,
       lines,
-    });
+    }, draft ? "PATCH" : "POST");
     if (created) {
+      if (draft) {
+        router.refresh();
+        return;
+      }
       creationKey.current = undefined;
       form.reset();
       setLineCount(1);
@@ -139,9 +154,9 @@ export function FinanceDocumentForm({
     }
   }
   return (
-    <details className="rounded-lg border p-4">
+    <details className="rounded-lg border p-4" id={draft ? "edit-invoice" : undefined} open={draft ? true : undefined}>
       <summary className="cursor-pointer font-medium">
-        New {kind === "estimates" ? "estimate" : "invoice"}
+        {draft ? "Edit draft invoice" : kind === "estimates" ? "New estimate" : "New invoice"}
       </summary>
       <form className="mt-4 space-y-4" onSubmit={save}>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -151,22 +166,24 @@ export function FinanceDocumentForm({
               <Input name="title" required maxLength={200} />
             </Label>
           )}
-          <Label className="grid gap-2">
+          {!draft && <Label className="grid gap-2">
             Client (optional)
             <select name="clientId" value={clientId} onChange={(event) => setClientId(event.target.value)} className="min-w-0 rounded-md border bg-background p-2">
               <option value="">No client</option>
               {options.clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}
             </select>
-          </Label>
+          </Label>}
           <Label className="grid gap-2">
             Currency code
             <Input
               name="currency"
               maxLength={3}
               placeholder="Organisation default"
+              defaultValue={draft?.currency}
+              required={Boolean(draft)}
             />
           </Label>
-          <Label className="grid gap-2">
+          {!draft && <Label className="grid gap-2">
             Project (optional)
             <select name="projectId" className="min-w-0 rounded-md border bg-background p-2">
               <option value="">No project</option>
@@ -174,15 +191,17 @@ export function FinanceDocumentForm({
                 <option key={project.id} value={project.id}>{project.name}</option>
               ))}
             </select>
-          </Label>
+          </Label>}
           {kind === "invoices" && (
             <>
-              <Label className="grid gap-2">Purchase order reference (optional)<Input name="purchaseOrderReference" maxLength={100} /></Label>
-              <Label className="grid gap-2">Customer reference (optional)<Input name="customerReference" maxLength={100} /></Label>
-              <Label className="grid gap-2">
+              <Label className="grid gap-2">Purchase order reference (optional)<Input name="purchaseOrderReference" maxLength={100} defaultValue={draft?.purchaseOrderReference ?? ""} /></Label>
+              <Label className="grid gap-2">Customer reference (optional)<Input name="customerReference" maxLength={100} defaultValue={draft?.customerReference ?? ""} /></Label>
+              {!draft && <><Label className="grid gap-2">
                 Approved time entry ID (optional)
                 <Input name="timeEntryId" />
               </Label>
+              {allowTest && <Label className="flex items-center gap-2"><input name="isTest" type="checkbox" />Test invoice</Label>}
+              </>}
               <Label className="grid gap-2">
                 Resolved service request ID (optional)
                 <Input name="serviceRequestId" />
@@ -199,7 +218,7 @@ export function FinanceDocumentForm({
             {options.services.length > 0 && (
               <Label className="grid gap-2 sm:col-span-2 lg:col-span-4">
                 Catalogue service (optional)
-                <select name={`service-${i}`} className="min-w-0 rounded-md border bg-background p-2" onChange={(event) => {
+                <select name={`service-${i}`} defaultValue={draft?.lines[i]?.serviceItemId ?? ""} className="min-w-0 rounded-md border bg-background p-2" onChange={(event) => {
                   const service = options.services.find((item) => item.id === event.target.value);
                   if (!service) return;
                   const form = event.target.form;
@@ -215,7 +234,7 @@ export function FinanceDocumentForm({
             )}
             <Label className="grid gap-2">
               Description
-              <Input name={`description-${i}`} maxLength={500} required />
+              <Input name={`description-${i}`} maxLength={500} required defaultValue={draft?.lines[i]?.description} />
             </Label>
             <Label className="grid gap-2">
               Quantity
@@ -223,7 +242,7 @@ export function FinanceDocumentForm({
                 name={`quantity-${i}`}
                 type="number"
                 min={1}
-                defaultValue={1}
+                defaultValue={draft?.lines[i]?.quantity ?? 1}
                 required
               />
             </Label>
@@ -234,6 +253,7 @@ export function FinanceDocumentForm({
                 type="number"
                 min={0}
                 step={1}
+                defaultValue={draft?.lines[i]?.unitPriceMinor}
                 required
               />
             </Label>
@@ -244,9 +264,10 @@ export function FinanceDocumentForm({
                 type="number"
                 min={0}
                 max={10000}
-                defaultValue={0}
+                defaultValue={draft?.lines[i]?.taxRateBps ?? 0}
               />
             </Label>
+            {draft && <Label className="grid gap-2">Discount (minor units)<Input name={`discount-${i}`} type="number" min={0} defaultValue={draft.lines[i]?.discountMinor ?? 0} /></Label>}
           </fieldset>
         ))}
         <div className="flex flex-wrap gap-2">
